@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" fill="none">
+  <defs>
+    <linearGradient id="pbg" x1="0" y1="0" x2="600" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141418"/>
+      <stop offset="100%" stop-color="#27272A"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="420" fill="url(#pbg)"/>
+  <circle cx="300" cy="200" r="95" stroke="#34D399" stroke-opacity="0.45" stroke-width="2"/>
+  <circle cx="300" cy="200" r="42" fill="#34D399" fill-opacity="0.18"/>
+  <path d="M36 62V36H62M564 62V36H538M36 358V384H62M564 358V384H538" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1.5"/>
+  <text x="48" y="376" fill="#FFFFFF" fill-opacity="0.65" font-family="monospace" font-size="12">PRODUCT STUDIO</text>
+</svg>

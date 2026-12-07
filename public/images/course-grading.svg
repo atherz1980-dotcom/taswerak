@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111115"/>
+      <stop offset="100%" stop-color="#1F1D2B"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#g)"/>
+  
+      <circle cx="220" cy="230" r="72" stroke="#FB7185" stroke-opacity="0.55" stroke-width="3"/>
+      <circle cx="220" cy="230" r="24" fill="#FB7185" fill-opacity="0.22"/>
+      <circle cx="400" cy="230" r="72" stroke="#34D399" stroke-opacity="0.55" stroke-width="3"/>
+      <circle cx="400" cy="230" r="24" fill="#34D399" fill-opacity="0.22"/>
+      <circle cx="580" cy="230" r="72" stroke="#60A5FA" stroke-opacity="0.55" stroke-width="3"/>
+      <circle cx="580" cy="230" r="24" fill="#60A5FA" fill-opacity="0.22"/>
+      <path d="M130 390C230 385 320 350 400 345C480 340 570 315 670 310" stroke="#A78BFA" stroke-width="2.5" stroke-linecap="round"/>
+    
+  <path d="M40 70V40H70" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <path d="M760 70V40H730" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <path d="M40 430V460H70" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <path d="M760 430V460H730" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <text x="64" y="446" fill="#A78BFA" font-family="monospace" font-size="13" letter-spacing="1.5">COLOR GRADING • LUTs</text>
+</svg>

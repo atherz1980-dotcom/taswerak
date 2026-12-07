@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <rect width="240" height="240" fill="#18181B"/>
+  <circle cx="120" cy="120" r="96" stroke="#F59E0B" stroke-opacity="0.45" stroke-width="3"/>
+  <circle cx="120" cy="96" r="36" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2"/>
+  <path d="M58 205C68 162 92 146 120 146C148 146 172 162 182 205" fill="#FFFFFF" fill-opacity="0.12" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2"/>
+  <text x="120" y="106" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-weight="700" font-size="24">ط م</text>
+</svg>

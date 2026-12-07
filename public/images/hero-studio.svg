@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141418"/>
+      <stop offset="55%" stop-color="#1D1D24"/>
+      <stop offset="100%" stop-color="#0F0F12"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#E4E4E7" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0F0F12" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="520" rx="24" fill="url(#bg)"/>
+  <rect width="800" height="520" rx="24" fill="url(#glow)"/>
+  <!-- Viewfinder corner brackets -->
+  <path d="M56 96V56H96" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M744 96V56H704" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M56 424V464H96" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M744 424V464H704" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Rule of thirds subtle lines -->
+  <line x1="266" y1="56" x2="266" y2="464" stroke="#FFFFFF" stroke-opacity="0.06" stroke-dasharray="4 6"/>
+  <line x1="533" y1="56" x2="533" y2="464" stroke="#FFFFFF" stroke-opacity="0.06" stroke-dasharray="4 6"/>
+  <line x1="56" y1="192" x2="744" y2="192" stroke="#FFFFFF" stroke-opacity="0.06" stroke-dasharray="4 6"/>
+  <line x1="56" y1="328" x2="744" y2="328" stroke="#FFFFFF" stroke-opacity="0.06" stroke-dasharray="4 6"/>
+  <!-- Precision optical lens center -->
+  <circle cx="400" cy="255" r="145" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5"/>
+  <circle cx="400" cy="255" r="118" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="8 6"/>
+  <circle cx="400" cy="255" r="88" fill="#18181D" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2"/>
+  <circle cx="400" cy="255" r="56" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1.5"/>
+  <circle cx="400" cy="255" r="28" fill="#0F0F12" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.5"/>
+  <circle cx="386" cy="241" r="8" fill="#FFFFFF" fill-opacity="0.35"/>
+  <circle cx="412" cy="268" r="4" fill="#F59E0B" fill-opacity="0.6"/>
+  <!-- Camera metadata HUD -->
+  <rect x="76" y="418" width="128" height="26" rx="13" fill="#FFFFFF" fill-opacity="0.08"/>
+  <circle cx="93" cy="431" r="4" fill="#EF4444"/>
+  <text x="105" y="435" fill="#FFFFFF" fill-opacity="0.85" font-family="monospace" font-size="12">REC • 4K 60fps</text>
+  <text x="580" y="435" fill="#FFFFFF" fill-opacity="0.65" font-family="monospace" font-size="12">f/1.4   1/125   ISO 100</text>
+  <text x="78" y="84" fill="#FFFFFF" fill-opacity="0.6" font-family="monospace" font-size="12">50mm PRIME</text>
+  <text x="645" y="84" fill="#F59E0B" fill-opacity="0.9" font-family="monospace" font-size="12">RAW 14-BIT</text>
+</svg>

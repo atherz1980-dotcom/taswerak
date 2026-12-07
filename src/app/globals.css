@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #fafafb;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4f4f6;
+  --ink-primary: #0f0f12;
+  --ink-secondary: #52525b;
+  --ink-muted: #71717a;
+  --border-subtle: #e4e4e7;
+  --border-strong: #18181b;
+}
+
+@theme inline {
+  --color-bg-canvas: var(--bg-canvas);
+  --color-bg-surface: var(--bg-surface);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --font-sans: var(--font-arabic), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, monospace;
+  --shadow-card: 0 1px 2px rgba(15, 15, 18, 0.04),
+    0 6px 20px rgba(15, 15, 18, 0.04);
+  --shadow-elevated: 0 12px 32px -8px rgba(15, 15, 18, 0.1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-arabic), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* تنسيق أساسي مريح لعناصر الأكورديون الأصلية */
+details > summary {
+  list-style: none;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(15, 15, 18, 0.55);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+
+  dialog:modal {
+    border: none !important;
+    box-shadow: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  .invoice-printable {
+    border: 1px solid #d4d4d8 !important;
+    background: #ffffff !important;
+  }
+}

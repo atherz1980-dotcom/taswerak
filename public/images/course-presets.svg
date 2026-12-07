@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1C1917"/>
+      <stop offset="100%" stop-color="#292524"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#g)"/>
+  
+      <rect x="120" y="110" width="265" height="280" rx="16" fill="#27272A" stroke="#FFFFFF" stroke-opacity="0.2"/>
+      <rect x="415" y="110" width="265" height="280" rx="16" fill="#431407" stroke="#FB923C" stroke-opacity="0.55" stroke-width="2"/>
+      <circle cx="252" cy="215" r="54" fill="#52525B" fill-opacity="0.4"/>
+      <circle cx="547" cy="215" r="54" fill="#FB923C" fill-opacity="0.45"/>
+      <rect x="175" y="415" width="450" height="16" rx="8" fill="#FFFFFF" fill-opacity="0.1"/>
+      <rect x="175" y="415" width="315" height="16" rx="8" fill="#FB923C" fill-opacity="0.75"/>
+    
+  <path d="M40 70V40H70" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <path d="M760 70V40H730" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <path d="M40 430V460H70" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <path d="M760 430V460H730" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <text x="64" y="446" fill="#FB923C" font-family="monospace" font-size="13" letter-spacing="1.5">PRESETS • RAW PACK</text>
+</svg>

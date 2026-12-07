@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171412"/>
+      <stop offset="100%" stop-color="#29221D"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#g)"/>
+  
+      <rect x="160" y="120" width="480" height="260" rx="20" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+      <circle cx="400" cy="235" r="52" stroke="#F59E0B" stroke-width="2.5"/>
+      <circle cx="400" cy="235" r="14" fill="#F59E0B"/>
+      <path d="M270 335H530" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="2" stroke-linecap="round"/>
+    
+  <path d="M40 70V40H70" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <path d="M760 70V40H730" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <path d="M40 430V460H70" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <path d="M760 430V460H730" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
+  <text x="64" y="446" fill="#F59E0B" font-family="monospace" font-size="13" letter-spacing="1.5">IN-PERSON • RIYADH</text>
+</svg>
