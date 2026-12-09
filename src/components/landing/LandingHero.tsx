@@ -17,6 +17,24 @@ interface StatItem {
   label: string;
 }
 
+const ROTATING_WORDS = [
+  "التصوير الفوتوغرافي",
+  "صناعة الأفلام",
+  "الإضاءة السينمائية",
+  "تلوين الفيديو",
+];
+
+const MARQUEE_TOPICS = [
+  "الإضاءة السينمائية",
+  "المونتاج الإبداعي",
+  "DaVinci Resolve",
+  "التصوير التجاري",
+  "الورش الحضورية",
+  "حزم Presets & LUTs",
+  "جلسات مراجعة 1-on-1",
+  "التصوير الفوتوغرافي",
+];
+
 const STATS: StatItem[] = [
   { value: 120, suffix: "+", label: "دورة وورشة عملية" },
   { value: 45, suffix: "+", label: "مدرب ومصوّر محترف" },
@@ -87,8 +105,22 @@ function AnimatedCounter({
 
 export function LandingHero() {
   const [activeTrack, setActiveTrack] = useState<"student" | "creator">("student");
+  const [wordIndex, setWordIndex] = useState(0);
   const [statsVisible, setStatsVisible] = useState(false);
   const statsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) return;
+
+    const timer = setInterval(() => {
+      setWordIndex((prev) => (prev + 1) % ROTATING_WORDS.length);
+    }, 2800);
+
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const el = statsRef.current;
@@ -113,7 +145,7 @@ export function LandingHero() {
   return (
     <section
       aria-labelledby="hero-heading"
-      className="relative overflow-hidden border-b border-border-subtle bg-bg-surface pt-12 pb-16 sm:pt-16 sm:pb-24"
+      className="relative overflow-hidden border-b border-border-subtle bg-bg-surface pt-12 pb-10 sm:pt-16 sm:pb-14"
     >
       <div
         aria-hidden="true"
@@ -127,7 +159,10 @@ export function LandingHero() {
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-7 text-start">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-bg-canvas px-3.5 py-1.5 text-xs font-semibold text-ink-primary shadow-2xs">
+            <div
+              className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-border-subtle bg-bg-canvas px-3.5 py-1.5 text-xs font-semibold text-ink-primary shadow-2xs"
+              style={{ animationDelay: "0ms" }}
+            >
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
               <SparklesIcon className="h-3.5 w-3.5 text-amber-600" />
               <span>منصة تصويرك للدورات، الورش، ومتاجر المصوّرين</span>
@@ -135,21 +170,34 @@ export function LandingHero() {
 
             <h1
               id="hero-heading"
-              className="mt-5 text-3xl font-extrabold leading-tight tracking-tight text-ink-primary sm:text-5xl sm:leading-[1.15]"
+              className="animate-fade-up mt-5 text-3xl font-extrabold leading-tight tracking-tight text-ink-primary sm:text-5xl sm:leading-[1.18]"
+              style={{ animationDelay: "90ms" }}
             >
-              حوّل شغفك بالتصوير وصناعة المحتوى إلى{" "}
-              <span className="bg-gradient-to-l from-amber-600 via-ink-primary to-ink-primary bg-clip-text text-transparent">
-                إتقان ودخل مستدام
+              أطلق إبداعك في{" "}
+              <span className="inline-flex min-w-[230px] items-center align-bottom sm:min-w-[330px]">
+                <span
+                  key={wordIndex}
+                  className="animate-word-rotate inline-block bg-gradient-to-l from-amber-600 via-amber-700 to-ink-primary bg-clip-text text-transparent pb-1"
+                >
+                  {ROTATING_WORDS[wordIndex]}
+                </span>
               </span>
+              <span className="block mt-1">وحوّله إلى احتراف ودخل مستدام</span>
             </h1>
 
-            <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-secondary sm:text-lg">
+            <p
+              className="animate-fade-up mt-4 max-w-2xl text-base leading-relaxed text-ink-secondary sm:text-lg"
+              style={{ animationDelay: "180ms" }}
+            >
               سواء كنت طالباً يطمح لإتقان الكاميرا والإضاءة والتلوين، أو مدرباً
               يريد إطلاق دوراته وورشه ومنتجاته الرقمية في متجر مستقل — هنا تبدأ
               خطوتك القادمة بقوة.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3.5">
+            <div
+              className="animate-fade-up mt-7 flex flex-wrap items-center gap-3.5"
+              style={{ animationDelay: "270ms" }}
+            >
               <Link
                 href="/register?role=student"
                 className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-ink-primary px-6 text-sm font-bold text-white shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-zinc-800 hover:shadow-[var(--shadow-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary"
@@ -168,7 +216,7 @@ export function LandingHero() {
               </Link>
 
               <Link
-                href="#catalog"
+                href="#explore"
                 className="inline-flex h-12 items-center justify-center px-3 text-sm font-semibold text-ink-secondary underline-offset-4 hover:text-ink-primary hover:underline"
               >
                 استكشف الدورات
@@ -176,7 +224,10 @@ export function LandingHero() {
             </div>
           </div>
 
-          <div className="lg:col-span-5">
+          <div
+            className="animate-fade-up lg:col-span-5"
+            style={{ animationDelay: "180ms" }}
+          >
             <div className="rounded-3xl border border-border-subtle/80 bg-bg-canvas/90 p-6 shadow-[var(--shadow-elevated)] backdrop-blur-md transition-all duration-300">
               <div className="flex items-center justify-between gap-2 rounded-2xl bg-bg-surface p-1.5 border border-border-subtle">
                 <button
@@ -272,6 +323,24 @@ export function LandingHero() {
                 {stat.label}
               </p>
             </div>
+          ))}
+        </div>
+      </div>
+
+      {/* شريط المهارات والتخصصات المتحرك اللانهائي */}
+      <div
+        aria-label="تخصصات ومهارات منصة تصويرك"
+        className="marquee-container mt-10 overflow-hidden border-t border-border-subtle bg-bg-canvas/70 py-3.5"
+      >
+        <div className="animate-marquee-rtl flex items-center gap-4">
+          {[...MARQUEE_TOPICS, ...MARQUEE_TOPICS].map((topic, idx) => (
+            <span
+              key={`${topic}-${idx}`}
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border-subtle bg-bg-surface px-4 py-1.5 text-xs font-semibold text-ink-secondary shadow-2xs"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+              <span>{topic}</span>
+            </span>
           ))}
         </div>
       </div>
