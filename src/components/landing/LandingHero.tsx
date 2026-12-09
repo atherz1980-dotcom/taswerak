@@ -272,23 +272,31 @@ export function LandingHero() {
         </div>
       </div>
 
-      {/* شريط المهارات المحدود والمُقنّع الأطراف لمنع التمدد والقص */}
+      {/* شريط المهارات المتحرك اللانهائي بسلاسة على جميع الشاشات */}
       <div className="mx-auto mt-8 max-w-6xl px-4 sm:mt-10 sm:px-6 lg:px-8">
         <div
           aria-label="تخصصات ومهارات منصة تصويرك"
           dir="ltr"
-          className="marquee-container overflow-hidden rounded-2xl border border-border-subtle bg-bg-canvas/70 py-2.5 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+          className="marquee-container relative w-full overflow-hidden rounded-2xl border border-border-subtle bg-bg-canvas/70 py-2.5 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
         >
-          <div className="animate-marquee-rtl flex items-center gap-3">
-            {[...MARQUEE_TOPICS, ...MARQUEE_TOPICS].map((topic, idx) => (
-              <span
-                key={`${topic}-${idx}`}
-                dir="rtl"
-                className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border-subtle bg-bg-surface px-3.5 py-1 text-xs font-semibold text-ink-secondary shadow-2xs"
+          <div className="animate-marquee-rtl flex w-max items-center">
+            {[0, 1].map((group) => (
+              <div
+                key={group}
+                aria-hidden={group === 1 ? true : undefined}
+                className="flex shrink-0 items-center gap-3 pr-3"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-indigo-600" />
-                <span>{topic}</span>
-              </span>
+                {[...MARQUEE_TOPICS, ...MARQUEE_TOPICS].map((topic, idx) => (
+                  <span
+                    key={`${group}-${topic}-${idx}`}
+                    dir="rtl"
+                    className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border-subtle bg-bg-surface px-3.5 py-1 text-xs font-semibold text-ink-secondary shadow-2xs"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-indigo-600" />
+                    <span>{topic}</span>
+                  </span>
+                ))}
+              </div>
             ))}
           </div>
         </div>

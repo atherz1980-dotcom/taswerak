@@ -138,7 +138,8 @@ dialog::backdrop {
 .animate-marquee-rtl {
   display: flex;
   width: max-content;
-  animation: taswerakMarquee 28s linear infinite;
+  will-change: transform;
+  animation: taswerakMarquee 26s linear infinite;
 }
 
 .marquee-container:hover .animate-marquee-rtl {
