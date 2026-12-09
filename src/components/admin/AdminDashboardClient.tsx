@@ -1249,41 +1249,6 @@ export function AdminDashboardClient() {
                             <span className="text-ink-muted">—</span>
                           )}
                         </td>
-                        <td className="py-3">
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={busyId === u.id}
-                              onClick={() =>
-                                void runAction(
-                                  { action: "confirm_user_email", userId: u.id },
-                                  `تم تأكيد بريد ${u.email}.`,
-                                  u.id
-                                )
-                              }
-                              className="rounded-lg border border-border-subtle px-2 py-1 text-[11px] font-medium text-ink-secondary hover:bg-bg-subtle"
-                            >
-                              تأكيد البريد
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyId === u.id}
-                              onClick={() => {
-                                if (window.confirm(`حذف حساب ${u.full_name} (${u.email}) نهائياً؟`)) {
-                                  void runAction(
-                                    { action: "delete_user", userId: u.id },
-                                    "تم حذف المستخدم نهائياً.",
-                                    u.id
-                                  );
-                                }
-                              }}
-                              className="rounded-lg p-1 text-rose-700 hover:bg-rose-50"
-                              title="حذف المستخدم"
-                            >
-                              <TrashIcon className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
                       </tr>
                     ))}
                   </tbody>
