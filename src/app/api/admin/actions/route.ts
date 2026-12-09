@@ -36,7 +36,37 @@ type AdminActionBody =
       subscriptionId: string;
       status: "active" | "past_due" | "canceled";
     }
-  | { action: "toggle_coupon"; couponId: string; isActive: boolean };
+  | { action: "toggle_coupon"; couponId: string; isActive: boolean }
+  | {
+      action: "create_user";
+      email: string;
+      password: string;
+      fullName: string;
+      role: "student" | "creator" | "admin";
+      username?: string;
+    }
+  | { action: "confirm_user_email"; userId: string }
+  | { action: "delete_user"; userId: string }
+  | {
+      action: "create_course";
+      creatorId: string;
+      title: string;
+      price: number;
+      productType:
+        | "recorded_course"
+        | "live_workshop"
+        | "in_person_workshop"
+        | "one_on_one"
+        | "digital_product";
+      category:
+        | "photography"
+        | "videography"
+        | "editing_color"
+        | "content_creation"
+        | "lighting_studio";
+      status: "published" | "draft";
+    }
+  | { action: "update_course_price"; courseId: string; price: number };
 
 export async function POST(request: Request) {
   try {
@@ -211,6 +241,135 @@ export async function POST(request: Request) {
           .from("coupons")
           .update({ is_active: body.isActive })
           .eq("id", body.couponId);
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "create_user": {
+        const adminClient = getSupabaseServiceClient();
+        if (!adminClient) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error:
+                "مفتاح SUPABASE_SERVICE_ROLE_KEY مطلوب لإنشاء المستخدمين.",
+            },
+            { status: 503 }
+          );
+        }
+
+        const cleanEmail = body.email.trim().toLowerCase();
+        const cleanUsername = body.username
+          ?.trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9-_]/g, "");
+
+        const { data: created, error: createErr } =
+          await adminClient.auth.admin.createUser({
+            email: cleanEmail,
+            password: body.password,
+            email_confirm: true,
+            user_metadata: {
+              full_name: body.fullName.trim(),
+              role: body.role === "admin" ? "student" : body.role,
+              username: body.role === "creator" ? cleanUsername : undefined,
+            },
+          });
+
+        if (createErr) throw createErr;
+
+        if (created.user?.id) {
+          await adminClient
+            .from("profiles")
+            .update({
+              role: body.role,
+              full_name: body.fullName.trim(),
+              username: body.role === "creator" ? cleanUsername || null : null,
+            })
+            .eq("id", created.user.id);
+        }
+
+        return NextResponse.json({ ok: true });
+      }
+
+      case "confirm_user_email": {
+        const adminClient = getSupabaseServiceClient();
+        if (!adminClient) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: "مفتاح SUPABASE_SERVICE_ROLE_KEY مطلوب لتأكيد البريد.",
+            },
+            { status: 503 }
+          );
+        }
+        const { error: confirmErr } =
+          await adminClient.auth.admin.updateUserById(body.userId, {
+            email_confirm: true,
+          });
+        if (confirmErr) throw confirmErr;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "delete_user": {
+        if (body.userId === session.user.id) {
+          return NextResponse.json(
+            { ok: false, error: "لا يمكنك حذف حسابك الشخصي أثناء تسجيل الدخول." },
+            { status: 400 }
+          );
+        }
+        const adminClient = getSupabaseServiceClient();
+        if (!adminClient) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: "مفتاح SUPABASE_SERVICE_ROLE_KEY مطلوب لحذف المستخدمين.",
+            },
+            { status: 503 }
+          );
+        }
+        const { error: delErr } =
+          await adminClient.auth.admin.deleteUser(body.userId);
+        if (delErr) throw delErr;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "create_course": {
+        const cleanSlug =
+          body.title
+            .trim()
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}]+/gu, "-")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 48) || `course-${Date.now().toString(36)}`;
+        const uniqueSlug = `${cleanSlug}-${Date.now().toString(36).slice(-4)}`;
+
+        const { error } = await db.from("courses").insert({
+          creator_id: body.creatorId,
+          slug: uniqueSlug,
+          title: body.title.trim(),
+          subtitle: "دورة تدريبية احترافية على منصة تصويرك",
+          description: "محتوى تدريبي عملي مضاف عبر لوحة إدارة منصة تصويرك.",
+          product_type: body.productType,
+          category: body.category,
+          level: "جميع المستويات",
+          status: body.status,
+          price: Math.max(0, Number(body.price) || 0),
+          currency: "SAR",
+          vat_included: true,
+          cover_image: "/images/course-lighting.svg",
+          duration_label: "4 ساعات",
+          lessons_count: 0,
+        });
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "update_course_price": {
+        const { error } = await db
+          .from("courses")
+          .update({ price: Math.max(0, Number(body.price) || 0) })
+          .eq("id", body.courseId);
         if (error) throw error;
         return NextResponse.json({ ok: true });
       }

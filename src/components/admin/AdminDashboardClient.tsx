@@ -148,6 +148,25 @@ export function AdminDashboardClient() {
   const [grantStudentId, setGrantStudentId] = useState("");
   const [grantCourseId, setGrantCourseId] = useState("");
 
+  // إضافة مستخدم جديد
+  const [showCreateUser, setShowCreateUser] = useState(false);
+  const [newUserName, setNewUserName] = useState("");
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserRole, setNewUserRole] = useState<"student" | "creator" | "admin">("creator");
+  const [newUserUsername, setNewUserUsername] = useState("");
+
+  // إضافة دورة جديدة
+  const [showCreateCourse, setShowCreateCourse] = useState(false);
+  const [newCourseCreatorId, setNewCourseCreatorId] = useState("");
+  const [newCourseTitle, setNewCourseTitle] = useState("");
+  const [newCoursePrice, setNewCoursePrice] = useState("199");
+  const [newCourseType, setNewCourseType] = useState<
+    "recorded_course" | "live_workshop" | "in_person_workshop" | "one_on_one" | "digital_product"
+  >("recorded_course");
+  const newCourseCategory = "photography" as const;
+  const [newCourseStatus, setNewCourseStatus] = useState<"published" | "draft">("published");
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 3200);
@@ -298,6 +317,76 @@ export function AdminDashboardClient() {
       setGrantStudentId("");
       setGrantCourseId("");
     }
+  }
+
+  async function handleCreateUser(e: React.FormEvent) {
+    e.preventDefault();
+    if (newUserName.trim().length < 2 || !newUserEmail.includes("@") || newUserPassword.length < 8) {
+      showToast("أدخل الاسم، البريد الإلكتروني، وكلمة مرور (8 أحرف على الأقل).");
+      return;
+    }
+    const ok = await runAction(
+      {
+        action: "create_user",
+        fullName: newUserName,
+        email: newUserEmail,
+        password: newUserPassword,
+        role: newUserRole,
+        username: newUserUsername,
+      },
+      `تم إنشاء حساب ${newUserName} وتفعيله بنجاح.`,
+      "create-user"
+    );
+    if (ok) {
+      setNewUserName("");
+      setNewUserEmail("");
+      setNewUserPassword("");
+      setNewUserUsername("");
+      setShowCreateUser(false);
+    }
+  }
+
+  async function handleCreateCourse(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newCourseCreatorId || newCourseTitle.trim().length < 3) {
+      showToast("اختر المدرب وأدخل عنوان الدورة (3 أحرف على الأقل).");
+      return;
+    }
+    const ok = await runAction(
+      {
+        action: "create_course",
+        creatorId: newCourseCreatorId,
+        title: newCourseTitle,
+        price: Number(newCoursePrice) || 0,
+        productType: newCourseType,
+        category: newCourseCategory,
+        status: newCourseStatus,
+      },
+      `تم إنشاء "${newCourseTitle}" بنجاح.`,
+      "create-course"
+    );
+    if (ok) {
+      setNewCourseTitle("");
+      setNewCoursePrice("199");
+      setShowCreateCourse(false);
+    }
+  }
+
+  function downloadCsv(filename: string, headers: string[], rows: (string | number)[][]) {
+    const csvContent =
+      "\uFEFF" +
+      [headers, ...rows]
+        .map((row) =>
+          row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")
+        )
+        .join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   async function handleSignOut() {
@@ -621,8 +710,96 @@ export function AdminDashboardClient() {
                     <option value="student">الطلاب</option>
                     <option value="admin">المدراء</option>
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateUser((v) => !v)}
+                    className="h-9 rounded-xl bg-ink-primary px-3.5 text-xs font-semibold text-white hover:bg-zinc-800"
+                  >
+                    {showCreateUser ? "إغلاق" : "+ إضافة مستخدم"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadCsv(
+                        "taswerak-users.csv",
+                        ["الاسم", "البريد الإلكتروني", "الدور", "اسم المستخدم", "موثق"],
+                        filteredUsers.map((u) => [
+                          u.full_name,
+                          u.email,
+                          u.role,
+                          u.username ?? "",
+                          u.verified ? "نعم" : "لا",
+                        ])
+                      )
+                    }
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs font-medium text-ink-primary hover:bg-bg-subtle"
+                  >
+                    تصدير CSV
+                  </button>
                 </div>
               </div>
+
+              {showCreateUser && (
+                <form
+                  onSubmit={handleCreateUser}
+                  className="grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-bg-canvas p-4 sm:grid-cols-2 lg:grid-cols-5"
+                >
+                  <input
+                    type="text"
+                    required
+                    value={newUserName}
+                    onChange={(e) => setNewUserName(e.target.value)}
+                    placeholder="الاسم الكامل"
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs"
+                  />
+                  <input
+                    type="email"
+                    required
+                    value={newUserEmail}
+                    onChange={(e) => setNewUserEmail(e.target.value)}
+                    placeholder="البريد الإلكتروني"
+                    dir="ltr"
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs"
+                  />
+                  <input
+                    type="password"
+                    required
+                    value={newUserPassword}
+                    onChange={(e) => setNewUserPassword(e.target.value)}
+                    placeholder="كلمة المرور (8+ أحرف)"
+                    dir="ltr"
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs"
+                  />
+                  <select
+                    value={newUserRole}
+                    onChange={(e) =>
+                      setNewUserRole(e.target.value as typeof newUserRole)
+                    }
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs"
+                  >
+                    <option value="creator">مدرب</option>
+                    <option value="student">طالب</option>
+                    <option value="admin">أدمن</option>
+                  </select>
+                  {newUserRole === "creator" && (
+                    <input
+                      type="text"
+                      value={newUserUsername}
+                      onChange={(e) => setNewUserUsername(e.target.value)}
+                      placeholder="username للمتجر (إنجليزي)"
+                      dir="ltr"
+                      className="h-9 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs"
+                    />
+                  )}
+                  <button
+                    type="submit"
+                    disabled={busyId === "create-user"}
+                    className="h-9 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    إنشاء وتفعيل الحساب
+                  </button>
+                </form>
+              )}
 
               <div className="overflow-x-auto">
                 <table className="w-full text-right text-xs">
@@ -633,6 +810,7 @@ export function AdminDashboardClient() {
                       <th className="py-2.5 font-medium">الدور</th>
                       <th className="py-2.5 font-medium">التوثيق</th>
                       <th className="py-2.5 font-medium">متجر المدرب</th>
+                      <th className="py-2.5 font-medium">إجراءات</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-subtle">
@@ -709,6 +887,41 @@ export function AdminDashboardClient() {
                             <span className="text-ink-muted">—</span>
                           )}
                         </td>
+                        <td className="py-3">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busyId === u.id}
+                              onClick={() =>
+                                void runAction(
+                                  { action: "confirm_user_email", userId: u.id },
+                                  `تم تأكيد بريد ${u.email}.`,
+                                  u.id
+                                )
+                              }
+                              className="rounded-lg border border-border-subtle px-2 py-1 text-[11px] font-medium text-ink-secondary hover:bg-bg-subtle"
+                            >
+                              تأكيد البريد
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === u.id}
+                              onClick={() => {
+                                if (window.confirm(`حذف حساب ${u.full_name} (${u.email}) نهائياً؟`)) {
+                                  void runAction(
+                                    { action: "delete_user", userId: u.id },
+                                    "تم حذف المستخدم نهائياً.",
+                                    u.id
+                                  );
+                                }
+                              }}
+                              className="rounded-lg p-1 text-rose-700 hover:bg-rose-50"
+                              title="حذف المستخدم"
+                            >
+                              <TrashIcon className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -744,8 +957,85 @@ export function AdminDashboardClient() {
                     <option value="draft">مسودة</option>
                     <option value="archived">مؤرشف</option>
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateCourse((v) => !v)}
+                    className="h-9 rounded-xl bg-ink-primary px-3.5 text-xs font-semibold text-white hover:bg-zinc-800"
+                  >
+                    {showCreateCourse ? "إغلاق" : "+ إضافة دورة"}
+                  </button>
                 </div>
               </div>
+
+              {showCreateCourse && (
+                <form
+                  onSubmit={handleCreateCourse}
+                  className="grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-bg-canvas p-4 sm:grid-cols-2 lg:grid-cols-6"
+                >
+                  <select
+                    value={newCourseCreatorId}
+                    onChange={(e) => setNewCourseCreatorId(e.target.value)}
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs"
+                  >
+                    <option value="">اختر المدرب...</option>
+                    {profiles
+                      .filter((p) => p.role === "creator" || p.role === "admin")
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.full_name}
+                        </option>
+                      ))}
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    value={newCourseTitle}
+                    onChange={(e) => setNewCourseTitle(e.target.value)}
+                    placeholder="عنوان الدورة أو الورشة"
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs lg:col-span-2"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={newCoursePrice}
+                    onChange={(e) => setNewCoursePrice(e.target.value)}
+                    placeholder="السعر (SAR)"
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs"
+                  />
+                  <select
+                    value={newCourseType}
+                    onChange={(e) =>
+                      setNewCourseType(e.target.value as typeof newCourseType)
+                    }
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs"
+                  >
+                    <option value="recorded_course">دورة مسجلة</option>
+                    <option value="live_workshop">ورشة مباشرة</option>
+                    <option value="in_person_workshop">ورشة حضورية</option>
+                    <option value="one_on_one">استشارة 1-on-1</option>
+                    <option value="digital_product">منتج رقمي</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <select
+                      value={newCourseStatus}
+                      onChange={(e) =>
+                        setNewCourseStatus(e.target.value as typeof newCourseStatus)
+                      }
+                      className="h-9 flex-1 rounded-xl border border-border-subtle bg-bg-surface px-2 text-xs"
+                    >
+                      <option value="published">منشور</option>
+                      <option value="draft">مسودة</option>
+                    </select>
+                    <button
+                      type="submit"
+                      disabled={busyId === "create-course"}
+                      className="h-9 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      حفظ
+                    </button>
+                  </div>
+                </form>
+              )}
 
               <div className="overflow-x-auto">
                 <table className="w-full text-right text-xs">
@@ -860,18 +1150,39 @@ export function AdminDashboardClient() {
                 <h2 className="text-base font-bold text-ink-primary">
                   جميع فواتير المنصة ({filteredInvoices.length})
                 </h2>
-                <select
-                  value={invoiceFilter}
-                  onChange={(e) =>
-                    setInvoiceFilter(e.target.value as typeof invoiceFilter)
-                  }
-                  className="h-9 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
-                >
-                  <option value="all">جميع الحالات</option>
-                  <option value="pending">بانتظار الدفع</option>
-                  <option value="paid">مدفوعة</option>
-                  <option value="refunded">مستردة</option>
-                </select>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    value={invoiceFilter}
+                    onChange={(e) =>
+                      setInvoiceFilter(e.target.value as typeof invoiceFilter)
+                    }
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                  >
+                    <option value="all">جميع الحالات</option>
+                    <option value="pending">بانتظار الدفع</option>
+                    <option value="paid">مدفوعة</option>
+                    <option value="refunded">مستردة</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadCsv(
+                        "taswerak-invoices.csv",
+                        ["رقم الفاتورة", "المشتري", "العرض", "المبلغ", "الحالة"],
+                        filteredInvoices.map((inv) => [
+                          inv.invoice_number,
+                          inv.buyer_name,
+                          inv.course_title,
+                          inv.total_amount,
+                          inv.payment_status,
+                        ])
+                      )
+                    }
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs font-medium text-ink-primary hover:bg-bg-subtle"
+                  >
+                    تصدير CSV
+                  </button>
+                </div>
               </div>
 
               <div className="overflow-x-auto">
@@ -937,6 +1248,41 @@ export function AdminDashboardClient() {
                           ) : (
                             <span className="text-ink-muted">—</span>
                           )}
+                        </td>
+                        <td className="py-3">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busyId === u.id}
+                              onClick={() =>
+                                void runAction(
+                                  { action: "confirm_user_email", userId: u.id },
+                                  `تم تأكيد بريد ${u.email}.`,
+                                  u.id
+                                )
+                              }
+                              className="rounded-lg border border-border-subtle px-2 py-1 text-[11px] font-medium text-ink-secondary hover:bg-bg-subtle"
+                            >
+                              تأكيد البريد
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === u.id}
+                              onClick={() => {
+                                if (window.confirm(`حذف حساب ${u.full_name} (${u.email}) نهائياً؟`)) {
+                                  void runAction(
+                                    { action: "delete_user", userId: u.id },
+                                    "تم حذف المستخدم نهائياً.",
+                                    u.id
+                                  );
+                                }
+                              }}
+                              className="rounded-lg p-1 text-rose-700 hover:bg-rose-50"
+                              title="حذف المستخدم"
+                            >
+                              <TrashIcon className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
