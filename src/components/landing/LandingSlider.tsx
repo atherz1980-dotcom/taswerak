@@ -45,7 +45,7 @@ const FALLBACK_SLIDES: ShowcaseSlide[] = [
     title: "أطلق متجرك المستقل وبِع دوراتك وورشك",
     subtitle:
       "لوحة تحكم عربية متكاملة لإدارة المناهج، العضويات الشهرية، الفواتير، وأكواد الخصم.",
-    image: "/images/banner-1.svg",
+    image: "/images/banner-tariq.svg",
     instructorName: "منصة المدربين",
     priceLabel: "انضم مجاناً",
     href: "/register?role=creator",
@@ -57,7 +57,7 @@ const FALLBACK_SLIDES: ShowcaseSlide[] = [
     title: "حزم Presets وLUTs وورش مباشرة 1-on-1",
     subtitle:
       "شارك أدواتك الاحترافية وجلسات المراجعة المباشرة مع مجتمع المصوّرين وصنّاع المحتوى.",
-    image: "/images/course-1.svg",
+    image: "/images/course-lighting.svg",
     instructorName: "مجتمع تصويرك",
     priceLabel: "اكتشف المنصة",
     href: "/register?role=creator",
@@ -87,7 +87,7 @@ export function LandingSlider({
         badge: getProductTypeLabel(c.product_type),
         title: c.title,
         subtitle: c.subtitle || c.description,
-        image: c.cover_image || "/images/course-1.svg",
+        image: c.cover_image || "/images/course-lighting.svg",
         instructorName: creator?.full_name ?? "مدرب تصويرك",
         priceLabel:
           Number(c.price) === 0 ? "مجاني" : formatPriceSAR(Number(c.price)),
@@ -260,13 +260,13 @@ export function LandingSlider({
                   </p>
                 </div>
 
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle pt-4">
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-border-subtle pt-4">
                   <span className="text-lg font-extrabold text-ink-primary tabular-nums">
                     {activeSlide.priceLabel}
                   </span>
                   <Link
                     href={activeSlide.href}
-                    className="group inline-flex h-10 items-center gap-2 rounded-xl bg-ink-primary px-5 text-xs font-bold text-white transition-all hover:bg-zinc-800"
+                    className="group inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-ink-primary px-5 text-xs font-bold text-white transition-all hover:bg-zinc-800 sm:w-auto"
                   >
                     <span>{activeSlide.ctaLabel}</span>
                     <ArrowLeftIcon className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1" />
