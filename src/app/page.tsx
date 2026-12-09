@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { LandingHero } from "@/components/landing/LandingHero";
 import { HomeCatalog } from "@/components/courses/HomeCatalog";
 import { MOCK_FAQS } from "@/data/mockData";
 import { fetchInstructors, fetchPublishedCourses } from "@/lib/data-service";
@@ -116,6 +117,7 @@ export default function HomePage() {
       <Navbar />
 
       <main className="flex-1">
+        <LandingHero />
         {/* قسم الترحيب (Hero) */}
         <section className="relative overflow-hidden border-b border-border-subtle bg-bg-surface">
           <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24">

@@ -173,3 +173,5 @@ export function formatArabicDate(isoDate: string): string {
     day: "numeric",
   }).format(date);
 }
+
+export const formatPriceSAR = formatPrice;

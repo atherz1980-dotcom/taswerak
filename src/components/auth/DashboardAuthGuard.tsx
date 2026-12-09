@@ -6,7 +6,7 @@ export async function DashboardAuthGuard({
   requiredRole,
   children,
 }: {
-  requiredRole: "creator" | "student";
+  requiredRole: "creator" | "student" | "admin";
   children: React.ReactNode;
 }) {
   if (!isSupabaseConfigured()) {
@@ -19,9 +19,13 @@ export async function DashboardAuthGuard({
   }
 
   if (session.role !== requiredRole) {
-    redirect(
-      session.role === "creator" ? "/dashboard/creator" : "/dashboard/student"
-    );
+    const target =
+      session.role === "admin"
+        ? "/dashboard/admin"
+        : session.role === "creator"
+          ? "/dashboard/creator"
+          : "/dashboard/student";
+    redirect(target);
   }
 
   return <>{children}</>;

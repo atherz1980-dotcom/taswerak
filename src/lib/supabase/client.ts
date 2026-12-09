@@ -60,7 +60,7 @@ export interface AuthActionResult {
   ok: boolean;
   mode: "supabase" | "demo";
   error?: string;
-  userRole?: "creator" | "student";
+  userRole?: "creator" | "student" | "admin";
   requiresEmailConfirmation?: boolean;
 }
 
@@ -84,8 +84,20 @@ export async function signInWithEmail(params: {
 
   syncSessionCookies(data.session);
 
-  const role =
+  let role: "creator" | "student" | "admin" =
     data.user?.user_metadata?.role === "creator" ? "creator" : "student";
+
+  if (data.user?.id) {
+    const { data: profileRow } = await client
+      .from("profiles")
+      .select("role")
+      .eq("id", data.user.id)
+      .maybeSingle();
+    if (profileRow?.role === "admin") role = "admin";
+    else if (profileRow?.role === "creator") role = "creator";
+    else if (profileRow?.role === "student") role = "student";
+  }
+
   return { ok: true, mode: "supabase", userRole: role };
 }
 

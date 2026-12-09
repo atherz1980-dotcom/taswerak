@@ -42,9 +42,11 @@ export default function LoginPage() {
 
     if (result.mode === "supabase") {
       router.push(
-        result.userRole === "creator"
-          ? "/dashboard/creator"
-          : "/dashboard/student"
+        result.userRole === "admin"
+          ? "/dashboard/admin"
+          : result.userRole === "creator"
+            ? "/dashboard/creator"
+            : "/dashboard/student"
       );
       return;
     }

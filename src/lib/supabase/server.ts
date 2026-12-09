@@ -46,7 +46,7 @@ export function getSupabaseAuthenticatedClient(
 
 export interface ServerAuthSession {
   user: User;
-  role: "creator" | "student";
+  role: "creator" | "student" | "admin";
   accessToken: string;
   supabase: SupabaseClient;
 }
@@ -95,9 +95,11 @@ export async function getServerAuthSession(): Promise<ServerAuthSession | null> 
       .maybeSingle();
 
     const role =
-      profile?.role === "creator" || user.user_metadata?.role === "creator"
-        ? "creator"
-        : "student";
+      profile?.role === "admin"
+        ? "admin"
+        : profile?.role === "creator" || user.user_metadata?.role === "creator"
+          ? "creator"
+          : "student";
 
     return {
       user,

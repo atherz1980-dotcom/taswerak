@@ -1,0 +1,1157 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { BrandLogo } from "@/components/BrandLogo";
+import { formatPriceSAR } from "@/lib/format";
+import { signOutCurrentUser } from "@/lib/supabase/client";
+import {
+  BookOpenIcon,
+  CheckCircleIcon,
+  CloseIcon,
+  ExternalLinkIcon,
+  LayoutDashboardIcon,
+  MenuIcon,
+  ReceiptIcon,
+  RefreshIcon,
+  RepeatIcon,
+  ShieldCheckIcon,
+  StarIcon,
+  TrashIcon,
+  UsersIcon,
+} from "@/components/ui/Icons";
+
+type AdminTab = "overview" | "users" | "courses" | "billing" | "access";
+
+interface AdminProfile {
+  id: string;
+  email: string;
+  full_name: string;
+  role: "creator" | "student" | "admin";
+  username?: string | null;
+  city?: string | null;
+  verified?: boolean;
+  vat_enabled?: boolean;
+  created_at?: string;
+}
+
+interface AdminCourse {
+  id: string;
+  creator_id: string;
+  slug: string;
+  title: string;
+  product_type: string;
+  category: string;
+  status: "draft" | "published" | "archived";
+  price: number;
+  featured?: boolean;
+  students_count?: number;
+  created_at?: string;
+}
+
+interface AdminEnrollment {
+  id: string;
+  student_id: string;
+  course_id: string;
+  creator_id: string;
+  status: "active" | "paused" | "archived";
+  payment_status: "pending" | "paid" | "failed" | "refunded";
+  paid_amount: number;
+  progress_percent: number;
+  enrolled_at?: string;
+}
+
+interface AdminInvoice {
+  id: string;
+  invoice_number: string;
+  course_id: string;
+  course_title: string;
+  creator_id: string;
+  student_id: string;
+  buyer_name: string;
+  seller_business_name: string;
+  invoice_type?: "one_time" | "subscription";
+  total_amount: number;
+  payment_status: "pending" | "paid" | "failed" | "refunded";
+  issued_at?: string;
+}
+
+interface AdminSubscription {
+  id: string;
+  student_id: string;
+  plan_id: string;
+  creator_id: string;
+  interval: "monthly" | "annual";
+  status: "active" | "past_due" | "canceled";
+  price_paid: number;
+  auto_renew: boolean;
+}
+
+interface AdminCoupon {
+  id: string;
+  creator_id: string;
+  code: string;
+  discount_type: "percentage" | "fixed";
+  discount_value: number;
+  is_active: boolean;
+  used_count: number;
+}
+
+interface AdminOverviewResponse {
+  ok: boolean;
+  mode: "supabase" | "demo";
+  adminEmail?: string;
+  error?: string;
+  profiles: AdminProfile[];
+  courses: AdminCourse[];
+  enrollments: AdminEnrollment[];
+  invoices: AdminInvoice[];
+  coupons: AdminCoupon[];
+  studentSubscriptions: AdminSubscription[];
+}
+
+const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboardIcon }[] = [
+  { id: "overview", label: "نظرة عامة والاعتمادات", icon: LayoutDashboardIcon },
+  { id: "users", label: "المستخدمون والمدربون", icon: UsersIcon },
+  { id: "courses", label: "الدورات والمنتجات", icon: BookOpenIcon },
+  { id: "billing", label: "المالية والفواتير", icon: ReceiptIcon },
+  { id: "access", label: "التسجيلات والاشتراكات", icon: RepeatIcon },
+];
+
+export function AdminDashboardClient() {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [mode, setMode] = useState<"supabase" | "demo">("supabase");
+  const [adminEmail, setAdminEmail] = useState<string>("");
+
+  const [profiles, setProfiles] = useState<AdminProfile[]>([]);
+  const [courses, setCourses] = useState<AdminCourse[]>([]);
+  const [enrollments, setEnrollments] = useState<AdminEnrollment[]>([]);
+  const [invoices, setInvoices] = useState<AdminInvoice[]>([]);
+  const [coupons, setCoupons] = useState<AdminCoupon[]>([]);
+  const [subscriptions, setSubscriptions] = useState<AdminSubscription[]>([]);
+
+  // فلاتر البحث
+  const [userSearch, setUserSearch] = useState("");
+  const [userRoleFilter, setUserRoleFilter] = useState<"all" | "creator" | "student" | "admin">("all");
+  const [courseSearch, setCourseSearch] = useState("");
+  const [courseStatusFilter, setCourseStatusFilter] = useState<"all" | "published" | "draft" | "archived">("all");
+  const [invoiceFilter, setInvoiceFilter] = useState<"all" | "pending" | "paid" | "refunded">("all");
+
+  // منح وصول يدوي
+  const [grantStudentId, setGrantStudentId] = useState("");
+  const [grantCourseId, setGrantCourseId] = useState("");
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 3200);
+  }, []);
+
+  const fetchOverview = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/admin/overview", { cache: "no-store" });
+      const data = (await res.json()) as AdminOverviewResponse;
+      if (!res.ok || !data.ok) {
+        setErrorMsg(data.error ?? "تعذر تحميل بيانات لوحة الأدمن.");
+        return;
+      }
+      setMode(data.mode);
+      setAdminEmail(data.adminEmail ?? "");
+      setProfiles(data.profiles ?? []);
+      setCourses(data.courses ?? []);
+      setEnrollments(data.enrollments ?? []);
+      setInvoices(data.invoices ?? []);
+      setCoupons(data.coupons ?? []);
+      setSubscriptions(data.studentSubscriptions ?? []);
+    } catch {
+      setErrorMsg("حدث خطأ في الاتصال بالخادم.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timerId = window.setTimeout(() => {
+      void fetchOverview();
+    }, 0);
+    return () => window.clearTimeout(timerId);
+  }, [fetchOverview]);
+
+  const runAction = useCallback(
+    async (
+      payload: Record<string, unknown>,
+      successMsg: string,
+      targetId?: string
+    ) => {
+      setBusyId(targetId ?? "global");
+      try {
+        const res = await fetch("/api/admin/actions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json()) as { ok: boolean; error?: string };
+        if (!res.ok || !data.ok) {
+          showToast(data.error ?? "تعذر تنفيذ الإجراء.");
+          return false;
+        }
+        showToast(successMsg);
+        if (mode === "supabase") {
+          await fetchOverview();
+        }
+        return true;
+      } catch {
+        showToast("فشل الاتصال بالخادم.");
+        return false;
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fetchOverview, mode, showToast]
+  );
+
+  const profileMap = useMemo(
+    () => new Map(profiles.map((p) => [p.id, p])),
+    [profiles]
+  );
+  const courseMap = useMemo(
+    () => new Map(courses.map((c) => [c.id, c])),
+    [courses]
+  );
+
+  const stats = useMemo(() => {
+    const paidInvoices = invoices.filter((i) => i.payment_status === "paid");
+    const pendingInvoices = invoices.filter((i) => i.payment_status === "pending");
+    const totalRevenue = paidInvoices.reduce(
+      (sum, i) => sum + Number(i.total_amount ?? 0),
+      0
+    );
+    const creatorsCount = profiles.filter((p) => p.role === "creator").length;
+    const studentsCount = profiles.filter((p) => p.role === "student").length;
+    const publishedCourses = courses.filter((c) => c.status === "published").length;
+    const activeEnrollments = enrollments.filter((e) => e.status === "active").length;
+    return {
+      totalRevenue,
+      pendingInvoices,
+      creatorsCount,
+      studentsCount,
+      publishedCourses,
+      activeEnrollments,
+    };
+  }, [courses, enrollments, invoices, profiles]);
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return profiles.filter((p) => {
+      if (userRoleFilter !== "all" && p.role !== userRoleFilter) return false;
+      if (!q) return true;
+      return (
+        p.full_name.toLowerCase().includes(q) ||
+        p.email.toLowerCase().includes(q) ||
+        (p.username ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [profiles, userRoleFilter, userSearch]);
+
+  const filteredCourses = useMemo(() => {
+    const q = courseSearch.trim().toLowerCase();
+    return courses.filter((c) => {
+      if (courseStatusFilter !== "all" && c.status !== courseStatusFilter) return false;
+      if (!q) return true;
+      return (
+        c.title.toLowerCase().includes(q) ||
+        c.slug.toLowerCase().includes(q)
+      );
+    });
+  }, [courses, courseSearch, courseStatusFilter]);
+
+  const filteredInvoices = useMemo(() => {
+    return invoices.filter((inv) =>
+      invoiceFilter === "all" ? true : inv.payment_status === invoiceFilter
+    );
+  }, [invoiceFilter, invoices]);
+
+  async function handleGrantEnrollment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!grantStudentId || !grantCourseId) {
+      showToast("اختر الطالب والدورة أولاً.");
+      return;
+    }
+    const ok = await runAction(
+      {
+        action: "grant_enrollment",
+        studentId: grantStudentId,
+        courseId: grantCourseId,
+      },
+      "تم منح الطالب صلاحية الوصول للدورة بنجاح.",
+      "grant"
+    );
+    if (ok) {
+      setGrantStudentId("");
+      setGrantCourseId("");
+    }
+  }
+
+  async function handleSignOut() {
+    await signOutCurrentUser();
+    router.push("/login");
+  }
+
+  return (
+    <div className="min-h-screen bg-bg-canvas text-ink-primary lg:flex">
+      {/* الشريط الجانبي لسطح المكتب */}
+      <aside className="hidden w-72 shrink-0 flex-col border-l border-border-subtle bg-bg-surface lg:flex">
+        <div className="flex h-16 items-center justify-between border-b border-border-subtle px-5">
+          <BrandLogo />
+          <span className="inline-flex items-center gap-1 rounded-full bg-ink-primary px-2.5 py-0.5 text-[11px] font-semibold text-white">
+            <ShieldCheckIcon className="h-3.5 w-3.5" />
+            أدمن
+          </span>
+        </div>
+
+        <nav className="flex-1 space-y-1 p-4" aria-label="قائمة إدارة المنصة">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-ink-primary text-white"
+                    : "text-ink-secondary hover:bg-bg-subtle hover:text-ink-primary"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className="h-4 w-4" />
+                  <span>{item.label}</span>
+                </span>
+                {item.id === "overview" && stats.pendingInvoices.length > 0 && (
+                  <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                    {stats.pendingInvoices.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="space-y-2 border-t border-border-subtle p-4 text-xs">
+          <Link
+            href="/"
+            className="flex items-center justify-between rounded-lg px-3 py-2 text-ink-secondary hover:bg-bg-subtle hover:text-ink-primary"
+          >
+            <span>واجهة المنصة العامة</span>
+            <ExternalLinkIcon className="h-3.5 w-3.5" />
+          </Link>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="w-full rounded-lg border border-border-subtle px-3 py-2 text-center font-medium text-rose-700 hover:bg-rose-50"
+          >
+            تسجيل الخروج
+          </button>
+        </div>
+      </aside>
+
+      {/* درج الجوال */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/40"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside className="relative z-10 flex w-72 flex-col bg-bg-surface p-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+              <BrandLogo />
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-lg p-1.5 text-ink-secondary hover:bg-bg-subtle"
+              >
+                <CloseIcon className="h-5 w-5" />
+              </button>
+            </div>
+            <nav className="mt-4 flex-1 space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setMobileOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium ${
+                      active
+                        ? "bg-ink-primary text-white"
+                        : "text-ink-secondary hover:bg-bg-subtle"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="mt-4 rounded-lg border border-border-subtle px-3 py-2 text-xs font-medium text-rose-700"
+            >
+              تسجيل الخروج
+            </button>
+          </aside>
+        </div>
+      )}
+
+      {/* المحتوى الرئيسي */}
+      <div className="flex-1 min-w-0">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border-subtle bg-bg-surface/90 px-4 backdrop-blur sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="rounded-lg border border-border-subtle p-2 text-ink-primary lg:hidden"
+              aria-label="فتح القائمة"
+            >
+              <MenuIcon className="h-5 w-5" />
+            </button>
+            <div>
+              <h1 className="text-base font-bold text-ink-primary sm:text-lg">
+                لوحة التحكم الشاملة للمنصة
+              </h1>
+              {adminEmail && (
+                <p className="text-[11px] text-ink-muted font-mono" dir="ltr">
+                  {adminEmail}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span
+              className={`hidden sm:inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                mode === "supabase"
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  : "bg-amber-50 text-amber-800 border border-amber-200"
+              }`}
+            >
+              {mode === "supabase" ? "متصل بـ Supabase الحي" : "الوضع التجريبي"}
+            </span>
+            <button
+              type="button"
+              onClick={() => void fetchOverview()}
+              disabled={loading}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs font-medium text-ink-primary hover:bg-bg-subtle disabled:opacity-50"
+            >
+              <RefreshIcon className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span>تحديث</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+          {toast && (
+            <div
+              role="status"
+              className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900"
+            >
+              <span className="flex items-center gap-2">
+                <CheckCircleIcon className="h-4 w-4 text-emerald-600" />
+                {toast}
+              </span>
+              <button type="button" onClick={() => setToast(null)}>
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+              {errorMsg}
+            </div>
+          )}
+
+          {/* التبويب 1: نظرة عامة والاعتمادات */}
+          {activeTab === "overview" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
+                  <p className="text-xs text-ink-muted">إجمالي الإيرادات المدفوعة</p>
+                  <p className="mt-2 text-2xl font-bold text-ink-primary tabular-nums">
+                    {formatPriceSAR(stats.totalRevenue)}
+                  </p>
+                  <p className="mt-1 text-[11px] text-emerald-700">
+                    {invoices.filter((i) => i.payment_status === "paid").length} فاتورة مدفوعة
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
+                  <p className="text-xs text-ink-muted">طلبات بانتظار الاعتماد</p>
+                  <p className="mt-2 text-2xl font-bold text-amber-600 tabular-nums">
+                    {stats.pendingInvoices.length}
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink-secondary">
+                    فواتير معلّقة لحين التفعيل أو Stripe
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
+                  <p className="text-xs text-ink-muted">المدربون والطلاب</p>
+                  <p className="mt-2 text-2xl font-bold text-ink-primary tabular-nums">
+                    {profiles.length}
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink-secondary">
+                    {stats.creatorsCount} مدرب • {stats.studentsCount} طالب
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
+                  <p className="text-xs text-ink-muted">الدورات والتسجيلات النشطة</p>
+                  <p className="mt-2 text-2xl font-bold text-ink-primary tabular-nums">
+                    {courses.length}
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink-secondary">
+                    {stats.publishedCourses} منشورة • {stats.activeEnrollments} تسجيل نشط
+                  </p>
+                </div>
+              </div>
+
+              {/* الفواتير المعلّقة التي تحتاج اعتماداً */}
+              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-base font-bold text-ink-primary">
+                      الطلبات المعلّقة وبانتظار التفعيل اليدوي
+                    </h2>
+                    <p className="mt-0.5 text-xs text-ink-secondary">
+                      اعتمد أي فاتورة معلّقة ليتم تفعيل وصول الطالب للدورة أو العضوية فوراً.
+                    </p>
+                  </div>
+                </div>
+
+                {stats.pendingInvoices.length === 0 ? (
+                  <p className="mt-4 rounded-xl bg-bg-canvas p-4 text-center text-xs text-ink-muted">
+                    لا توجد طلبات معلّقة حالياً.
+                  </p>
+                ) : (
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full text-right text-xs">
+                      <thead className="border-b border-border-subtle text-ink-muted">
+                        <tr>
+                          <th className="py-2.5 font-medium">رقم الفاتورة</th>
+                          <th className="py-2.5 font-medium">الطالب</th>
+                          <th className="py-2.5 font-medium">العرض / الباقة</th>
+                          <th className="py-2.5 font-medium">المبلغ</th>
+                          <th className="py-2.5 font-medium">إجراء</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-subtle">
+                        {stats.pendingInvoices.map((inv) => (
+                          <tr key={inv.id}>
+                            <td className="py-3 font-mono">{inv.invoice_number}</td>
+                            <td className="py-3 font-medium">{inv.buyer_name}</td>
+                            <td className="py-3">{inv.course_title}</td>
+                            <td className="py-3 font-semibold tabular-nums">
+                              {formatPriceSAR(inv.total_amount)}
+                            </td>
+                            <td className="py-3">
+                              <button
+                                type="button"
+                                disabled={busyId === inv.id}
+                                onClick={() =>
+                                  void runAction(
+                                    { action: "approve_invoice_payment", invoiceId: inv.id },
+                                    `تم اعتماد الفاتورة ${inv.invoice_number} وتفعيل الوصول.`,
+                                    inv.id
+                                  )
+                                }
+                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                              >
+                                اعتماد وتفعيل الوصول
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* التبويب 2: المستخدمون والمدربون */}
+          {activeTab === "users" && (
+            <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h2 className="text-base font-bold text-ink-primary">
+                  إدارة المستخدمين والمدربين ({filteredUsers.length})
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="search"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="ابحث بالاسم أو البريد..."
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs focus:outline-none focus:ring-2 focus:ring-ink-primary"
+                  />
+                  <select
+                    value={userRoleFilter}
+                    onChange={(e) =>
+                      setUserRoleFilter(e.target.value as typeof userRoleFilter)
+                    }
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                  >
+                    <option value="all">جميع الأدوار</option>
+                    <option value="creator">المدربون</option>
+                    <option value="student">الطلاب</option>
+                    <option value="admin">المدراء</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead className="border-b border-border-subtle text-ink-muted">
+                    <tr>
+                      <th className="py-2.5 font-medium">الاسم</th>
+                      <th className="py-2.5 font-medium">البريد الإلكتروني</th>
+                      <th className="py-2.5 font-medium">الدور</th>
+                      <th className="py-2.5 font-medium">التوثيق</th>
+                      <th className="py-2.5 font-medium">متجر المدرب</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-subtle">
+                    {filteredUsers.map((u) => (
+                      <tr key={u.id}>
+                        <td className="py-3 font-semibold text-ink-primary">
+                          {u.full_name}
+                        </td>
+                        <td className="py-3 font-mono text-ink-secondary" dir="ltr">
+                          {u.email}
+                        </td>
+                        <td className="py-3">
+                          <select
+                            value={u.role}
+                            disabled={busyId === u.id}
+                            onChange={(e) =>
+                              void runAction(
+                                {
+                                  action: "change_user_role",
+                                  userId: u.id,
+                                  role: e.target.value,
+                                },
+                                `تم تحديث دور ${u.full_name}.`,
+                                u.id
+                              )
+                            }
+                            className="rounded-lg border border-border-subtle bg-bg-canvas px-2 py-1 text-xs font-medium"
+                          >
+                            <option value="student">طالب</option>
+                            <option value="creator">مدرب</option>
+                            <option value="admin">أدمن</option>
+                          </select>
+                        </td>
+                        <td className="py-3">
+                          {u.role === "creator" ? (
+                            <button
+                              type="button"
+                              disabled={busyId === u.id}
+                              onClick={() =>
+                                void runAction(
+                                  {
+                                    action: "verify_creator",
+                                    userId: u.id,
+                                    verified: !u.verified,
+                                  },
+                                  u.verified
+                                    ? "تم إلغاء توثيق المدرب."
+                                    : "تم توثيق المدرب بنجاح.",
+                                  u.id
+                                )
+                              }
+                              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                                u.verified
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : "bg-bg-subtle text-ink-secondary hover:bg-zinc-200"
+                              }`}
+                            >
+                              {u.verified ? "موثّق ✓" : "توثيق المدرب"}
+                            </button>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </td>
+                        <td className="py-3">
+                          {u.username ? (
+                            <Link
+                              href={`/creator/${u.username}`}
+                              className="inline-flex items-center gap-1 font-mono text-ink-primary hover:underline"
+                            >
+                              <span>@{u.username}</span>
+                              <ExternalLinkIcon className="h-3 w-3" />
+                            </Link>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* التبويب 3: الدورات والمنتجات */}
+          {activeTab === "courses" && (
+            <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h2 className="text-base font-bold text-ink-primary">
+                  إدارة جميع الدورات والمنتجات ({filteredCourses.length})
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="search"
+                    value={courseSearch}
+                    onChange={(e) => setCourseSearch(e.target.value)}
+                    placeholder="ابحث بعنوان الدورة..."
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                  />
+                  <select
+                    value={courseStatusFilter}
+                    onChange={(e) =>
+                      setCourseStatusFilter(e.target.value as typeof courseStatusFilter)
+                    }
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                  >
+                    <option value="all">جميع الحالات</option>
+                    <option value="published">منشور</option>
+                    <option value="draft">مسودة</option>
+                    <option value="archived">مؤرشف</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead className="border-b border-border-subtle text-ink-muted">
+                    <tr>
+                      <th className="py-2.5 font-medium">العرض</th>
+                      <th className="py-2.5 font-medium">المدرب</th>
+                      <th className="py-2.5 font-medium">السعر</th>
+                      <th className="py-2.5 font-medium">الحالة</th>
+                      <th className="py-2.5 font-medium">تمييز</th>
+                      <th className="py-2.5 font-medium">إجراءات</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-subtle">
+                    {filteredCourses.map((c) => {
+                      const creator = profileMap.get(c.creator_id);
+                      return (
+                        <tr key={c.id}>
+                          <td className="py-3 font-semibold text-ink-primary">
+                            <Link
+                              href={`/courses/${c.slug}`}
+                              className="hover:underline"
+                            >
+                              {c.title}
+                            </Link>
+                          </td>
+                          <td className="py-3 text-ink-secondary">
+                            {creator?.full_name ?? "—"}
+                          </td>
+                          <td className="py-3 font-semibold tabular-nums">
+                            {formatPriceSAR(c.price)}
+                          </td>
+                          <td className="py-3">
+                            <select
+                              value={c.status}
+                              disabled={busyId === c.id}
+                              onChange={(e) =>
+                                void runAction(
+                                  {
+                                    action: "set_course_status",
+                                    courseId: c.id,
+                                    status: e.target.value,
+                                  },
+                                  "تم تحديث حالة العرض.",
+                                  c.id
+                                )
+                              }
+                              className="rounded-lg border border-border-subtle bg-bg-canvas px-2 py-1 text-xs"
+                            >
+                              <option value="published">منشور</option>
+                              <option value="draft">مسودة</option>
+                              <option value="archived">مؤرشف</option>
+                            </select>
+                          </td>
+                          <td className="py-3">
+                            <button
+                              type="button"
+                              disabled={busyId === c.id}
+                              onClick={() =>
+                                void runAction(
+                                  {
+                                    action: "toggle_course_featured",
+                                    courseId: c.id,
+                                    featured: !c.featured,
+                                  },
+                                  c.featured ? "تم إلغاء التمييز." : "تم تمييز العرض.",
+                                  c.id
+                                )
+                              }
+                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                                c.featured
+                                  ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                  : "bg-bg-subtle text-ink-muted"
+                              }`}
+                            >
+                              <StarIcon className="h-3 w-3" />
+                              {c.featured ? "مميز" : "عادي"}
+                            </button>
+                          </td>
+                          <td className="py-3">
+                            <button
+                              type="button"
+                              disabled={busyId === c.id}
+                              onClick={() => {
+                                if (window.confirm(`هل أنت متأكد من حذف "${c.title}" نهائياً؟`)) {
+                                  void runAction(
+                                    { action: "delete_course", courseId: c.id },
+                                    "تم حذف العرض نهائياً.",
+                                    c.id
+                                  );
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+                            >
+                              <TrashIcon className="h-3.5 w-3.5" />
+                              حذف
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* التبويب 4: المالية والفواتير */}
+          {activeTab === "billing" && (
+            <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h2 className="text-base font-bold text-ink-primary">
+                  جميع فواتير المنصة ({filteredInvoices.length})
+                </h2>
+                <select
+                  value={invoiceFilter}
+                  onChange={(e) =>
+                    setInvoiceFilter(e.target.value as typeof invoiceFilter)
+                  }
+                  className="h-9 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                >
+                  <option value="all">جميع الحالات</option>
+                  <option value="pending">بانتظار الدفع</option>
+                  <option value="paid">مدفوعة</option>
+                  <option value="refunded">مستردة</option>
+                </select>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead className="border-b border-border-subtle text-ink-muted">
+                    <tr>
+                      <th className="py-2.5 font-medium">رقم الفاتورة</th>
+                      <th className="py-2.5 font-medium">المشتري</th>
+                      <th className="py-2.5 font-medium">العرض</th>
+                      <th className="py-2.5 font-medium">الإجمالي</th>
+                      <th className="py-2.5 font-medium">الحالة</th>
+                      <th className="py-2.5 font-medium">تحكم</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-subtle">
+                    {filteredInvoices.map((inv) => (
+                      <tr key={inv.id}>
+                        <td className="py-3 font-mono">{inv.invoice_number}</td>
+                        <td className="py-3 font-medium">{inv.buyer_name}</td>
+                        <td className="py-3">{inv.course_title}</td>
+                        <td className="py-3 font-semibold tabular-nums">
+                          {formatPriceSAR(inv.total_amount)}
+                        </td>
+                        <td className="py-3">
+                          <select
+                            value={inv.payment_status}
+                            disabled={busyId === inv.id}
+                            onChange={(e) =>
+                              void runAction(
+                                {
+                                  action: "set_invoice_status",
+                                  invoiceId: inv.id,
+                                  paymentStatus: e.target.value,
+                                },
+                                "تم تحديث حالة الفاتورة.",
+                                inv.id
+                              )
+                            }
+                            className="rounded-lg border border-border-subtle bg-bg-canvas px-2 py-1 text-xs"
+                          >
+                            <option value="pending">معلّقة</option>
+                            <option value="paid">مدفوعة</option>
+                            <option value="failed">فاشلة</option>
+                            <option value="refunded">مستردة</option>
+                          </select>
+                        </td>
+                        <td className="py-3">
+                          {inv.payment_status === "pending" ? (
+                            <button
+                              type="button"
+                              disabled={busyId === inv.id}
+                              onClick={() =>
+                                void runAction(
+                                  { action: "approve_invoice_payment", invoiceId: inv.id },
+                                  `تم اعتماد الفاتورة ${inv.invoice_number} وتفعيل الوصول.`,
+                                  inv.id
+                                )
+                              }
+                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                            >
+                              اعتماد وتفعيل
+                            </button>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* التبويب 5: التسجيلات والاشتراكات والكوبونات */}
+          {activeTab === "access" && (
+            <div className="space-y-6">
+              {/* منح وصول يدوي لأي طالب */}
+              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
+                <h2 className="text-base font-bold text-ink-primary">
+                  منح وصول مباشر لطالب على دورة
+                </h2>
+                <form
+                  onSubmit={handleGrantEnrollment}
+                  className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3"
+                >
+                  <select
+                    value={grantStudentId}
+                    onChange={(e) => setGrantStudentId(e.target.value)}
+                    className="h-10 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                  >
+                    <option value="">اختر المستخدم / الطالب...</option>
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.full_name} ({p.email})
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={grantCourseId}
+                    onChange={(e) => setGrantCourseId(e.target.value)}
+                    className="h-10 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                  >
+                    <option value="">اختر الدورة أو المنتج...</option>
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="submit"
+                    disabled={busyId === "grant"}
+                    className="h-10 rounded-xl bg-ink-primary px-4 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                  >
+                    تفعيل الوصول فوراً
+                  </button>
+                </form>
+              </section>
+
+              {/* جدول التسجيلات */}
+              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
+                <h2 className="text-base font-bold text-ink-primary">
+                  إدارة وصول الطلاب ({enrollments.length})
+                </h2>
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full text-right text-xs">
+                    <thead className="border-b border-border-subtle text-ink-muted">
+                      <tr>
+                        <th className="py-2.5 font-medium">الطالب</th>
+                        <th className="py-2.5 font-medium">الدورة</th>
+                        <th className="py-2.5 font-medium">التقدم</th>
+                        <th className="py-2.5 font-medium">حالة الوصول</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
+                      {enrollments.map((enr) => {
+                        const stu = profileMap.get(enr.student_id);
+                        const crs = courseMap.get(enr.course_id);
+                        return (
+                          <tr key={enr.id}>
+                            <td className="py-3 font-medium">
+                              {stu?.full_name ?? enr.student_id}
+                            </td>
+                            <td className="py-3">{crs?.title ?? enr.course_id}</td>
+                            <td className="py-3 tabular-nums">{enr.progress_percent}%</td>
+                            <td className="py-3">
+                              <select
+                                value={enr.status}
+                                disabled={busyId === enr.id}
+                                onChange={(e) =>
+                                  void runAction(
+                                    {
+                                      action: "set_enrollment_status",
+                                      enrollmentId: enr.id,
+                                      status: e.target.value,
+                                    },
+                                    "تم تحديث حالة وصول الطالب.",
+                                    enr.id
+                                  )
+                                }
+                                className="rounded-lg border border-border-subtle bg-bg-canvas px-2 py-1 text-xs"
+                              >
+                                <option value="active">نشط</option>
+                                <option value="paused">موقوف مؤقتاً</option>
+                                <option value="archived">مؤرشف</option>
+                              </select>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              {/* الاشتراكات والكوبونات */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
+                  <h3 className="text-sm font-bold text-ink-primary">
+                    اشتراكات العضويات ({subscriptions.length})
+                  </h3>
+                  <div className="mt-3 space-y-2">
+                    {subscriptions.length === 0 ? (
+                      <p className="text-xs text-ink-muted">لا توجد اشتراكات بعد.</p>
+                    ) : (
+                      subscriptions.map((sub) => (
+                        <div
+                          key={sub.id}
+                          className="flex items-center justify-between rounded-xl border border-border-subtle p-3 text-xs"
+                        >
+                          <div>
+                            <p className="font-semibold">
+                              {profileMap.get(sub.student_id)?.full_name ?? sub.student_id}
+                            </p>
+                            <p className="text-ink-muted">
+                              {sub.interval === "annual" ? "سنوي" : "شهري"} •{" "}
+                              {formatPriceSAR(sub.price_paid)}
+                            </p>
+                          </div>
+                          <select
+                            value={sub.status}
+                            onChange={(e) =>
+                              void runAction(
+                                {
+                                  action: "set_subscription_status",
+                                  subscriptionId: sub.id,
+                                  status: e.target.value,
+                                },
+                                "تم تحديث حالة الاشتراك.",
+                                sub.id
+                              )
+                            }
+                            className="rounded-lg border border-border-subtle bg-bg-canvas px-2 py-1 text-xs"
+                          >
+                            <option value="active">نشط</option>
+                            <option value="past_due">معلّق</option>
+                            <option value="canceled">ملغي</option>
+                          </select>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </section>
+
+                <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
+                  <h3 className="text-sm font-bold text-ink-primary">
+                    أكواد الخصم ({coupons.length})
+                  </h3>
+                  <div className="mt-3 space-y-2">
+                    {coupons.length === 0 ? (
+                      <p className="text-xs text-ink-muted">لا توجد أكواد خصم بعد.</p>
+                    ) : (
+                      coupons.map((cpn) => (
+                        <div
+                          key={cpn.id}
+                          className="flex items-center justify-between rounded-xl border border-border-subtle p-3 text-xs"
+                        >
+                          <div>
+                            <p className="font-mono font-bold">{cpn.code}</p>
+                            <p className="text-ink-muted">
+                              {cpn.discount_type === "percentage"
+                                ? `${cpn.discount_value}%`
+                                : formatPriceSAR(cpn.discount_value)}{" "}
+                              • استُخدم {cpn.used_count} مرة
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void runAction(
+                                {
+                                  action: "toggle_coupon",
+                                  couponId: cpn.id,
+                                  isActive: !cpn.is_active,
+                                },
+                                cpn.is_active ? "تم تعطيل الكود." : "تم تفعيل الكود.",
+                                cpn.id
+                              )
+                            }
+                            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                              cpn.is_active
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-bg-subtle text-ink-muted"
+                            }`}
+                          >
+                            {cpn.is_active ? "فعّال" : "معطّل"}
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </section>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

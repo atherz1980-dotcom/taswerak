@@ -1,7 +1,7 @@
 /**
  * أدوار المستخدمين في منصة تصويرك (Taswerak)
  */
-export type UserRole = "guest" | "creator" | "student";
+export type UserRole = "guest" | "creator" | "student" | "admin";
 
 /**
  * أنواع العروض والمنتجات التعليمية والرقمية
