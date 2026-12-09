@@ -1,13 +1,11 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { HomeCatalog } from "@/components/courses/HomeCatalog";
-import {
-  MOCK_FAQS,
-  MOCK_INSTRUCTORS,
-  getPublishedCourses,
-} from "@/data/mockData";
+import { MOCK_FAQS } from "@/data/mockData";
+import { fetchInstructors, fetchPublishedCourses } from "@/lib/data-service";
 import {
   ArrowLeftIcon,
   CameraIcon,
@@ -45,8 +43,73 @@ const CREATOR_STEPS = [
   },
 ];
 
+async function HomeCatalogSection() {
+  const [publishedCourses, instructors] = await Promise.all([
+    fetchPublishedCourses(),
+    fetchInstructors(),
+  ]);
+  return <HomeCatalog courses={publishedCourses} instructors={instructors} />;
+}
+
+async function FeaturedCreatorsSection() {
+  const instructors = await fetchInstructors();
+  if (instructors.length === 0) {
+    return (
+      <p className="mt-8 text-sm text-ink-muted">
+        سيظهر المدربون المسجّلون هنا فور نشر أول ملف مدرب.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {instructors.map((creator) => (
+        <Link
+          key={creator.id}
+          href={`/creator/${creator.username}`}
+          className="group flex flex-col rounded-2xl border border-border-subtle bg-bg-surface p-5 shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-[var(--shadow-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary"
+        >
+          <div className="flex items-center gap-3.5">
+            <Image
+              src={creator.avatar_url}
+              alt={creator.full_name}
+              width={56}
+              height={56}
+              className="h-14 w-14 shrink-0 rounded-2xl border border-border-subtle object-cover"
+            />
+            <div className="min-w-0">
+              <h3 className="truncate text-base font-bold text-ink-primary group-hover:text-zinc-700">
+                {creator.full_name}
+              </h3>
+              <p className="truncate text-xs text-ink-secondary">
+                {creator.specialty_label}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
+                @{creator.username}
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-4 line-clamp-3 flex-1 text-sm leading-relaxed text-ink-secondary">
+            {creator.bio}
+          </p>
+
+          <div className="mt-5 flex items-center justify-between border-t border-border-subtle pt-3.5 text-xs text-ink-muted tabular-nums">
+            <span className="inline-flex items-center gap-1">
+              <UsersIcon className="h-4 w-4" />
+              <span>{creator.students_count.toLocaleString("en-US")} طالب</span>
+            </span>
+            <span className="inline-flex items-center gap-1 font-semibold text-ink-primary">
+              <StarIcon className="h-3.5 w-3.5 text-amber-500" />
+              <span>{creator.rating.toFixed(1)}</span>
+            </span>
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export default function HomePage() {
-  const publishedCourses = getPublishedCourses();
 
   return (
     <div className="flex min-h-screen flex-col bg-bg-canvas">
@@ -168,7 +231,15 @@ export default function HomePage() {
         </section>
 
         {/* قسم استكشاف الدورات والفلترة التفاعلية */}
-        <HomeCatalog courses={publishedCourses} instructors={MOCK_INSTRUCTORS} />
+        <Suspense
+          fallback={
+            <div className="mx-auto max-w-7xl px-4 py-12 text-center text-sm text-ink-muted">
+              جاري تحميل الدورات...
+            </div>
+          }
+        >
+          <HomeCatalogSection />
+        </Suspense>
 
         {/* قسم آلية عمل المنصة للمدربين */}
         <section
@@ -254,51 +325,15 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {MOCK_INSTRUCTORS.map((creator) => (
-                <Link
-                  key={creator.id}
-                  href={`/creator/${creator.username}`}
-                  className="group flex flex-col rounded-2xl border border-border-subtle bg-bg-surface p-5 shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-[var(--shadow-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary"
-                >
-                  <div className="flex items-center gap-3.5">
-                    <Image
-                      src={creator.avatar_url}
-                      alt={creator.full_name}
-                      width={56}
-                      height={56}
-                      className="h-14 w-14 shrink-0 rounded-2xl border border-border-subtle object-cover"
-                    />
-                    <div className="min-w-0">
-                      <h3 className="truncate text-base font-bold text-ink-primary group-hover:text-zinc-700">
-                        {creator.full_name}
-                      </h3>
-                      <p className="truncate text-xs text-ink-secondary">
-                        {creator.specialty_label}
-                      </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
-                        @{creator.username}
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="mt-4 line-clamp-3 flex-1 text-sm leading-relaxed text-ink-secondary">
-                    {creator.bio}
-                  </p>
-
-                  <div className="mt-5 flex items-center justify-between border-t border-border-subtle pt-3.5 text-xs text-ink-muted tabular-nums">
-                    <span className="inline-flex items-center gap-1">
-                      <UsersIcon className="h-4 w-4" />
-                      <span>{creator.students_count.toLocaleString("en-US")} طالب</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-ink-primary">
-                      <StarIcon className="h-3.5 w-3.5 text-amber-500" />
-                      <span>{creator.rating.toFixed(1)}</span>
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
+            <Suspense
+              fallback={
+                <div className="mt-8 text-sm text-ink-muted">
+                  جاري تحميل المدربين...
+                </div>
+              }
+            >
+              <FeaturedCreatorsSection />
+            </Suspense>
           </div>
         </section>
 

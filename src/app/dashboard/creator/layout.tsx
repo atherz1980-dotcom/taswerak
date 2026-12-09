@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { DashboardAuthGuard } from "@/components/auth/DashboardAuthGuard";
 import { CreatorDashboardProvider } from "@/components/creator/CreatorStoreContext";
 import { CreatorShell } from "@/components/creator/CreatorShell";
 
@@ -14,8 +16,18 @@ export default function CreatorDashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <CreatorDashboardProvider>
-      <CreatorShell>{children}</CreatorShell>
-    </CreatorDashboardProvider>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center text-sm text-ink-secondary">
+          جاري التحقق من الجلسة...
+        </div>
+      }
+    >
+      <DashboardAuthGuard requiredRole="creator">
+        <CreatorDashboardProvider>
+          <CreatorShell>{children}</CreatorShell>
+        </CreatorDashboardProvider>
+      </DashboardAuthGuard>
+    </Suspense>
   );
 }

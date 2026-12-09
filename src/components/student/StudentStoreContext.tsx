@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -18,11 +19,18 @@ import type {
   StudentSubscription,
   SubscriptionInterval,
 } from "@/types";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import {
+  fetchStoreStateFromSupabase,
+  syncProfileUpdate,
+  syncStudentProgress,
+} from "@/lib/supabase/store-sync";
 import {
   type CreatorStoreState,
   commitSharedState,
   getSharedClientSnapshot,
   getSharedServerSnapshot,
+  hydrateSharedStore,
   resetSharedDemoData,
   subscribeSharedStore,
 } from "@/components/creator/CreatorStoreContext";
@@ -88,6 +96,13 @@ export function StudentDashboardProvider({
     getSharedServerSnapshot
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    void fetchStoreStateFromSupabase().then((patch) => {
+      if (patch) hydrateSharedStore(patch);
+    });
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -276,6 +291,13 @@ export function StudentDashboardProvider({
                   )
                 : enr.progress_percent;
 
+            void syncStudentProgress({
+              studentId: activeStudent.id,
+              courseId,
+              completedLessonIds: nextCompleted,
+              progressPercent: progress,
+            });
+
             return {
               ...enr,
               completed_lesson_ids: nextCompleted,
@@ -331,6 +353,7 @@ export function StudentDashboardProvider({
             )
           : prev.enrollments,
       }));
+      void syncProfileUpdate(activeStudent.id, patch as Record<string, unknown>);
       showToast("تم تحديث بيانات بروفايل الطالب بنجاح.");
     },
     [activeStudent.id, showToast]

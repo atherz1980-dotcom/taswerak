@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { DashboardAuthGuard } from "@/components/auth/DashboardAuthGuard";
 import { StudentDashboardProvider } from "@/components/student/StudentStoreContext";
 import { StudentShell } from "@/components/student/StudentShell";
 
@@ -14,8 +16,18 @@ export default function StudentDashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <StudentDashboardProvider>
-      <StudentShell>{children}</StudentShell>
-    </StudentDashboardProvider>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center text-sm text-ink-secondary">
+          جاري التحقق من الجلسة...
+        </div>
+      }
+    >
+      <DashboardAuthGuard requiredRole="student">
+        <StudentDashboardProvider>
+          <StudentShell>{children}</StudentShell>
+        </StudentDashboardProvider>
+      </DashboardAuthGuard>
+    </Suspense>
   );
 }

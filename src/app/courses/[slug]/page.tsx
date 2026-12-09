@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -8,13 +9,13 @@ import { CourseEnrollmentCard } from "@/components/courses/CourseEnrollmentCard"
 import { CurriculumAccordion } from "@/components/courses/CurriculumAccordion";
 import { CreatorMembershipCard } from "@/components/subscriptions/CreatorMembershipCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { getPublishedCourses } from "@/data/mockData";
 import {
-  getCourseBySlug,
-  getCoursesByCreatorId,
-  getInstructorById,
-  getMembershipPlanByCreatorId,
-  getPublishedCourses,
-} from "@/data/mockData";
+  fetchCourseBySlug,
+  fetchCoursesByCreatorId,
+  fetchInstructorById,
+  fetchMembershipPlanByCreatorId,
+} from "@/lib/data-service";
 import {
   formatArabicDate,
   getCategoryLabel,
@@ -43,7 +44,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const course = getCourseBySlug(slug);
+  const course = await fetchCourseBySlug(slug);
   if (!course) {
     return { title: "العرض غير موجود" };
   }
@@ -53,23 +54,18 @@ export async function generateMetadata({
   };
 }
 
-export default async function CourseDetailPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
-  const { slug } = await params;
-  const course = getCourseBySlug(slug);
+async function CourseDetailContent({ slug }: { slug: string }) {
+  const course = await fetchCourseBySlug(slug);
 
   if (!course) {
     notFound();
   }
 
-  const instructor = getInstructorById(course.creator_id);
-  const creatorCourses = instructor ? getCoursesByCreatorId(instructor.id) : [];
-  const initialPlan = instructor
-    ? getMembershipPlanByCreatorId(instructor.id)
-    : undefined;
+  const [instructor, creatorCourses, initialPlan] = await Promise.all([
+    fetchInstructorById(course.creator_id),
+    fetchCoursesByCreatorId(course.creator_id),
+    fetchMembershipPlanByCreatorId(course.creator_id),
+  ]);
   const isWorkshopOrSession =
     course.product_type === "live_workshop" ||
     course.product_type === "in_person_workshop" ||
@@ -397,5 +393,24 @@ export default async function CourseDetailPage({
 
       <Footer />
     </div>
+  );
+}
+
+export default async function CourseDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center text-sm text-ink-secondary">
+          جاري تحميل تفاصيل العرض...
+        </div>
+      }
+    >
+      <CourseDetailContent slug={slug} />
+    </Suspense>
   );
 }

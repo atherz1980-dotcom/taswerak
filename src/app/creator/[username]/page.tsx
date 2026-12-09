@@ -1,14 +1,15 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { CreatorStorefront } from "@/components/creators/CreatorStorefront";
+import { MOCK_INSTRUCTORS } from "@/data/mockData";
 import {
-  MOCK_INSTRUCTORS,
-  getCoursesByCreatorId,
-  getInstructorByUsername,
-  getMembershipPlanByCreatorId,
-} from "@/data/mockData";
+  fetchCoursesByCreatorId,
+  fetchInstructorByUsername,
+  fetchMembershipPlanByCreatorId,
+} from "@/lib/data-service";
 
 export function generateStaticParams() {
   return MOCK_INSTRUCTORS.map((inst) => ({
@@ -22,7 +23,7 @@ export async function generateMetadata({
   params: Promise<{ username: string }>;
 }): Promise<Metadata> {
   const { username } = await params;
-  const instructor = getInstructorByUsername(username);
+  const instructor = await fetchInstructorByUsername(username);
   if (!instructor) {
     return { title: "المدرب غير موجود" };
   }
@@ -32,20 +33,17 @@ export async function generateMetadata({
   };
 }
 
-export default async function CreatorProfilePage({
-  params,
-}: {
-  params: Promise<{ username: string }>;
-}) {
-  const { username } = await params;
-  const instructor = getInstructorByUsername(username);
+async function CreatorStorefrontContent({ username }: { username: string }) {
+  const instructor = await fetchInstructorByUsername(username);
 
   if (!instructor) {
     notFound();
   }
 
-  const courses = getCoursesByCreatorId(instructor.id);
-  const initialPlan = getMembershipPlanByCreatorId(instructor.id);
+  const [courses, initialPlan] = await Promise.all([
+    fetchCoursesByCreatorId(instructor.id),
+    fetchMembershipPlanByCreatorId(instructor.id),
+  ]);
 
   return (
     <div className="flex min-h-screen flex-col bg-bg-canvas">
@@ -59,5 +57,24 @@ export default async function CreatorProfilePage({
       </main>
       <Footer />
     </div>
+  );
+}
+
+export default async function CreatorProfilePage({
+  params,
+}: {
+  params: Promise<{ username: string }>;
+}) {
+  const { username } = await params;
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center text-sm text-ink-secondary">
+          جاري تحميل صفحة المدرب...
+        </div>
+      }
+    >
+      <CreatorStorefrontContent username={username} />
+    </Suspense>
   );
 }

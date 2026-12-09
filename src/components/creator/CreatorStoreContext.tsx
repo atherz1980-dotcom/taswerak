@@ -4,10 +4,23 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import {
+  fetchStoreStateFromSupabase,
+  syncCouponDelete,
+  syncCouponUpsert,
+  syncCourseDelete,
+  syncCourseUpsert,
+  syncLessonUpsert,
+  syncModuleDelete,
+  syncModuleUpsert,
+  syncProfileUpdate,
+} from "@/lib/supabase/store-sync";
 import type {
   Category,
   Coupon,
@@ -146,6 +159,21 @@ export function commitSharedState(
   listeners.forEach((fn) => fn());
 }
 
+export function hydrateSharedStore(patch: Partial<CreatorStoreState>) {
+  commitSharedState((prev) => ({
+    ...prev,
+    ...patch,
+    instructors:
+      patch.instructors && patch.instructors.length > 0
+        ? patch.instructors
+        : prev.instructors,
+    students:
+      patch.students && patch.students.length > 0
+        ? patch.students
+        : prev.students,
+  }));
+}
+
 export function resetSharedDemoData() {
   cachedRaw = null;
   cachedSnapshot = INITIAL_STATE;
@@ -254,10 +282,19 @@ const CreatorStoreContext = createContext<CreatorStoreContextValue | null>(
 );
 
 function generateId(prefix: string) {
+  if (
+    isSupabaseConfigured() &&
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
   return `${prefix}-${Date.now().toString(36)}-${Math.random()
     .toString(36)
     .slice(2, 6)}`;
 }
+
+let didHydrateSupabase = false;
 
 export function CreatorDashboardProvider({
   children,
@@ -270,6 +307,14 @@ export function CreatorDashboardProvider({
     getServerSnapshot
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured() || didHydrateSupabase) return;
+    didHydrateSupabase = true;
+    void fetchStoreStateFromSupabase().then((patch) => {
+      if (patch) hydrateSharedStore(patch);
+    });
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -412,6 +457,9 @@ export function CreatorDashboardProvider({
         ...prev,
         courses: [newCourse, ...prev.courses],
       }));
+      void syncCourseUpsert(newCourse).then(() =>
+        Promise.all(newCourse.modules.map((m) => syncModuleUpsert(m)))
+      );
       showToast("تم إنشاء العرض بنجاح.");
       return newCourse;
     },
@@ -420,14 +468,16 @@ export function CreatorDashboardProvider({
 
   const updateCourse = useCallback(
     (courseId: string, patch: Partial<Course>) => {
+      let updatedCourse: Course | undefined;
       commitState((prev) => ({
         ...prev,
-        courses: prev.courses.map((c) =>
-          c.id === courseId
-            ? { ...c, ...patch, updated_at: new Date().toISOString() }
-            : c
-        ),
+        courses: prev.courses.map((c) => {
+          if (c.id !== courseId) return c;
+          updatedCourse = { ...c, ...patch, updated_at: new Date().toISOString() };
+          return updatedCourse;
+        }),
       }));
+      if (updatedCourse) void syncCourseUpsert(updatedCourse);
       showToast("تم حفظ التعديلات بنجاح.");
     },
     [showToast]
@@ -435,14 +485,16 @@ export function CreatorDashboardProvider({
 
   const setCourseStatus = useCallback(
     (courseId: string, status: CourseStatus) => {
+      let updatedCourse: Course | undefined;
       commitState((prev) => ({
         ...prev,
-        courses: prev.courses.map((c) =>
-          c.id === courseId
-            ? { ...c, status, updated_at: new Date().toISOString() }
-            : c
-        ),
+        courses: prev.courses.map((c) => {
+          if (c.id !== courseId) return c;
+          updatedCourse = { ...c, status, updated_at: new Date().toISOString() };
+          return updatedCourse;
+        }),
       }));
+      if (updatedCourse) void syncCourseUpsert(updatedCourse);
       const msg =
         status === "published"
           ? "تم نشر العرض في المتجر العام."
@@ -461,6 +513,7 @@ export function CreatorDashboardProvider({
         courses: prev.courses.filter((c) => c.id !== courseId),
         enrollments: prev.enrollments.filter((e) => e.course_id !== courseId),
       }));
+      void syncCourseDelete(courseId);
       showToast("تم حذف العرض نهائياً.");
     },
     [showToast]
@@ -468,11 +521,12 @@ export function CreatorDashboardProvider({
 
   const addModule = useCallback(
     (courseId: string, title: string) => {
+      let createdModule: { id: string; course_id: string; title: string; sort_order: number; lessons: Lesson[] } | undefined;
       commitState((prev) => ({
         ...prev,
         courses: prev.courses.map((c) => {
           if (c.id !== courseId) return c;
-          const nextMod = {
+          createdModule = {
             id: generateId("mod"),
             course_id: courseId,
             title: title.trim(),
@@ -481,11 +535,12 @@ export function CreatorDashboardProvider({
           };
           return {
             ...c,
-            modules: [...c.modules, nextMod],
+            modules: [...c.modules, createdModule],
             updated_at: new Date().toISOString(),
           };
         }),
       }));
+      if (createdModule) void syncModuleUpsert(createdModule);
       showToast("تمت إضافة الوحدة التعليمية.");
     },
     [showToast]
@@ -512,6 +567,7 @@ export function CreatorDashboardProvider({
           };
         }),
       }));
+      void syncModuleDelete(moduleId);
       showToast("تم حذف الوحدة.");
     },
     [showToast]
@@ -523,20 +579,21 @@ export function CreatorDashboardProvider({
       moduleId: string,
       lesson: Omit<Lesson, "id" | "module_id" | "course_id" | "sort_order">
     ) => {
+      let createdLesson: Lesson | undefined;
       commitState((prev) => ({
         ...prev,
         courses: prev.courses.map((c) => {
           if (c.id !== courseId) return c;
           const nextMods = c.modules.map((m) => {
             if (m.id !== moduleId) return m;
-            const newLesson: Lesson = {
+            createdLesson = {
               ...lesson,
               id: generateId("les"),
               module_id: moduleId,
               course_id: courseId,
               sort_order: m.lessons.length + 1,
             };
-            return { ...m, lessons: [...m.lessons, newLesson] };
+            return { ...m, lessons: [...m.lessons, createdLesson] };
           });
           const lessonsCount = nextMods.reduce(
             (sum, m) => sum + m.lessons.length,
@@ -550,6 +607,7 @@ export function CreatorDashboardProvider({
           };
         }),
       }));
+      if (createdLesson) void syncLessonUpsert(createdLesson);
       showToast("تمت إضافة الدرس بنجاح.");
     },
     [showToast]
@@ -759,6 +817,7 @@ export function CreatorDashboardProvider({
         ...prev,
         coupons: [coupon, ...prev.coupons],
       }));
+      void syncCouponUpsert(coupon);
       showToast(`تم إنشاء كود الخصم ${coupon.code}.`);
     },
     [activeCreator.id, showToast]
@@ -766,12 +825,16 @@ export function CreatorDashboardProvider({
 
   const toggleCoupon = useCallback(
     (couponId: string) => {
+      let updatedCoupon: Coupon | undefined;
       commitState((prev) => ({
         ...prev,
-        coupons: prev.coupons.map((c) =>
-          c.id === couponId ? { ...c, is_active: !c.is_active } : c
-        ),
+        coupons: prev.coupons.map((c) => {
+          if (c.id !== couponId) return c;
+          updatedCoupon = { ...c, is_active: !c.is_active };
+          return updatedCoupon;
+        }),
       }));
+      if (updatedCoupon) void syncCouponUpsert(updatedCoupon);
       showToast("تم تحديث حالة كود الخصم.");
     },
     [showToast]
@@ -783,6 +846,7 @@ export function CreatorDashboardProvider({
         ...prev,
         coupons: prev.coupons.filter((c) => c.id !== couponId),
       }));
+      void syncCouponDelete(couponId);
       showToast("تم حذف كود الخصم.");
     },
     [showToast]
@@ -796,7 +860,8 @@ export function CreatorDashboardProvider({
           inst.id === activeCreator.id ? { ...inst, ...patch } : inst
         ),
       }));
-      showToast("تم حفظ الإعدادات بنجاح.");
+      void syncProfileUpdate(activeCreator.id, patch as Record<string, unknown>);
+      showToast("تم تحديث إعدادات المدرب.");
     },
     [activeCreator.id, showToast]
   );

@@ -3,6 +3,35 @@ import { getSupabaseConfig, isSupabaseConfigured } from "./config";
 
 let browserClient: SupabaseClient | null = null;
 
+export const AUTH_ACCESS_COOKIE = "taswerak_access_token";
+export const AUTH_REFRESH_COOKIE = "taswerak_refresh_token";
+
+function setCookie(name: string, value: string, maxAgeSeconds: number) {
+  if (typeof document === "undefined") return;
+  const secure =
+    typeof window !== "undefined" && window.location.protocol === "https:"
+      ? "; Secure"
+      : "";
+  document.cookie = `${name}=${encodeURIComponent(
+    value
+  )}; Path=/; Max-Age=${maxAgeSeconds}; SameSite=Lax${secure}`;
+}
+
+export function syncSessionCookies(
+  session: { access_token?: string; refresh_token?: string } | null
+) {
+  if (typeof document === "undefined") return;
+  if (!session?.access_token) {
+    setCookie(AUTH_ACCESS_COOKIE, "", 0);
+    setCookie(AUTH_REFRESH_COOKIE, "", 0);
+    return;
+  }
+  setCookie(AUTH_ACCESS_COOKIE, session.access_token, 60 * 60 * 24 * 7);
+  if (session.refresh_token) {
+    setCookie(AUTH_REFRESH_COOKIE, session.refresh_token, 60 * 60 * 24 * 30);
+  }
+}
+
 /**
  * عميل Supabase للمتصفح (يرجع null بأمان إذا لم تُضبط مفاتيح البيئة)
  */
@@ -17,6 +46,13 @@ export function getSupabaseBrowserClient(): SupabaseClient | null {
       autoRefreshToken: true,
     },
   });
+
+  if (typeof window !== "undefined") {
+    browserClient.auth.onAuthStateChange((_event, session) => {
+      syncSessionCookies(session);
+    });
+  }
+
   return browserClient;
 }
 
@@ -25,6 +61,7 @@ export interface AuthActionResult {
   mode: "supabase" | "demo";
   error?: string;
   userRole?: "creator" | "student";
+  requiresEmailConfirmation?: boolean;
 }
 
 export async function signInWithEmail(params: {
@@ -45,6 +82,8 @@ export async function signInWithEmail(params: {
     return { ok: false, mode: "supabase", error: error.message };
   }
 
+  syncSessionCookies(data.session);
+
   const role =
     data.user?.user_metadata?.role === "creator" ? "creator" : "student";
   return { ok: true, mode: "supabase", userRole: role };
@@ -63,7 +102,7 @@ export async function signUpWithRole(params: {
     return { ok: true, mode: "demo", userRole: params.role };
   }
 
-  const { error } = await client.auth.signUp({
+  const { data, error } = await client.auth.signUp({
     email: params.email,
     password: params.password,
     options: {
@@ -80,7 +119,23 @@ export async function signUpWithRole(params: {
     return { ok: false, mode: "supabase", error: error.message };
   }
 
-  return { ok: true, mode: "supabase", userRole: params.role };
+  if (data.session) {
+    syncSessionCookies(data.session);
+  }
+
+  return {
+    ok: true,
+    mode: "supabase",
+    userRole: params.role,
+    requiresEmailConfirmation: !data.session,
+  };
+}
+
+export async function signOutCurrentUser(): Promise<void> {
+  const client = getSupabaseBrowserClient();
+  syncSessionCookies(null);
+  if (!client) return;
+  await client.auth.signOut();
 }
 
 export async function sendPasswordReset(

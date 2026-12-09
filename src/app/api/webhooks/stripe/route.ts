@@ -34,12 +34,19 @@ export async function POST(request: Request) {
     const rawBody = await request.text();
     const signature = request.headers.get("stripe-signature");
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? "";
+    const hasWebhookSecret =
+      Boolean(webhookSecret) &&
+      !webhookSecret.includes("your_webhook_signing_secret");
+
+    if (process.env.NODE_ENV === "production" && !hasWebhookSecret) {
+      return NextResponse.json(
+        { received: false, error: "Stripe Webhook غير مفعّل في الإنتاج." },
+        { status: 503 }
+      );
+    }
 
     // التحقق من التوقيع عند ضبط STRIPE_WEBHOOK_SECRET
-    if (
-      webhookSecret &&
-      !webhookSecret.includes("your_webhook_signing_secret")
-    ) {
+    if (hasWebhookSecret) {
       const isValid = verifyStripeWebhookSignature({
         payload: rawBody,
         signatureHeader: signature,

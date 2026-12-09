@@ -20,8 +20,14 @@ import {
   buildSubscriptionPricing,
   createStripeCheckoutSession,
 } from "@/lib/stripe";
-import { isStripeConfigured } from "@/lib/supabase/config";
-import { getSupabaseServiceClient } from "@/lib/supabase/server";
+import {
+  isStripeConfigured,
+  isSupabaseConfigured,
+} from "@/lib/supabase/config";
+import {
+  getServerAuthSession,
+  getSupabaseServiceClient,
+} from "@/lib/supabase/server";
 
 interface CheckoutRequestBody {
   mode?: "payment" | "subscription";
@@ -53,6 +59,23 @@ export async function POST(request: Request) {
       buyerTaxNumber,
       buyerAddress,
     } = body;
+
+    const supabaseConfigured = isSupabaseConfigured();
+    const authSession = supabaseConfigured ? await getServerAuthSession() : null;
+
+    if (supabaseConfigured && !authSession) {
+      return NextResponse.json(
+        { ok: false, error: "يرجى تسجيل الدخول أولاً لإتمام التسجيل." },
+        { status: 401 }
+      );
+    }
+
+    const effectiveStudentId = authSession?.user.id ?? studentId;
+    const effectiveStudentEmail =
+      authSession?.user.email ?? studentEmail;
+    const effectiveStudentName =
+      (authSession?.user.user_metadata?.full_name as string | undefined) ||
+      studentName;
 
     const supabaseAdmin = getSupabaseServiceClient();
 
@@ -162,18 +185,20 @@ export async function POST(request: Request) {
 
       const subscription: StudentSubscription = {
         id: subscriptionId,
-        student_id: studentId,
-        student_name: studentName.trim() || "طالب تصويرك",
-        student_email: studentEmail.trim() || "student@example.com",
+        student_id: effectiveStudentId,
+        student_name: effectiveStudentName.trim() || "طالب تصويرك",
+        student_email: effectiveStudentEmail.trim() || "student@example.com",
         plan_id: plan.id,
         creator_id: plan.creator_id,
         interval,
-        status: "active",
+        status: pricing.total > 0 && supabaseConfigured ? "past_due" : "active",
         price_paid: pricing.total,
         auto_renew: true,
         currentPeriodEnd,
         started_at: now.toISOString(),
-        stripe_subscription_id: `sub_demo_${Date.now().toString(36)}`,
+        stripe_subscription_id: supabaseConfigured
+          ? undefined
+          : `sub_demo_${Date.now().toString(36)}`,
       };
 
       if (supabaseAdmin) {
@@ -183,7 +208,7 @@ export async function POST(request: Request) {
             plan_id: subscription.plan_id,
             creator_id: subscription.creator_id,
             interval: subscription.interval,
-            status: "active",
+            status: subscription.status,
             price_paid: subscription.price_paid,
             auto_renew: true,
             current_period_end: new Date(currentPeriodEnd).toISOString(),
@@ -194,7 +219,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         ok: true,
-        mode: "demo",
+        mode: supabaseConfigured ? "pending_payment" : "demo",
         invoice,
         subscription,
         pricing,
@@ -305,15 +330,18 @@ export async function POST(request: Request) {
     });
 
     const willUseStripe = isStripeConfigured() && pricing.total > 0;
-    const initialPaymentStatus = willUseStripe ? "pending" : "paid";
+    const isPendingManualPayment =
+      supabaseConfigured && !willUseStripe && pricing.total > 0;
+    const initialPaymentStatus =
+      willUseStripe || isPendingManualPayment ? "pending" : "paid";
 
     const invoice = buildInvoiceRecord({
       courseId: course.id,
       courseTitle: course.title,
       creatorId: course.creator_id,
       instructor,
-      studentId,
-      buyerName: studentName.trim() || "طالب تصويرك",
+      studentId: effectiveStudentId,
+      buyerName: effectiveStudentName.trim() || "طالب تصويرك",
       buyerTaxNumber: buyerTaxNumber?.trim() || undefined,
       buyerAddress: buyerAddress?.trim() || undefined,
       couponCode: validCoupon?.code,
@@ -382,13 +410,13 @@ export async function POST(request: Request) {
       id: `enr-${Date.now().toString(36)}-${Math.random()
         .toString(36)
         .slice(2, 6)}`,
-      student_id: studentId,
-      student_name: studentName.trim() || "طالب تصويرك",
-      student_email: studentEmail.trim() || "student@example.com",
+      student_id: effectiveStudentId,
+      student_name: effectiveStudentName.trim() || "طالب تصويرك",
+      student_email: effectiveStudentEmail.trim() || "student@example.com",
       course_id: course.id,
       creator_id: course.creator_id,
-      status: "active",
-      payment_status: "paid",
+      status: isPendingManualPayment ? "paused" : "active",
+      payment_status: initialPaymentStatus,
       paid_amount: pricing.total,
       progress_percent: 0,
       completed_lesson_ids: [],
@@ -417,7 +445,7 @@ export async function POST(request: Request) {
         total_amount: invoice.total_amount,
         currency: invoice.currency,
         payment_provider: "stripe",
-        payment_status: "paid",
+        payment_status: initialPaymentStatus,
         issued_at: invoice.issued_at,
       });
 
@@ -426,8 +454,8 @@ export async function POST(request: Request) {
           student_id: enrollment.student_id,
           course_id: enrollment.course_id,
           creator_id: enrollment.creator_id,
-          status: "active",
-          payment_status: "paid",
+          status: enrollment.status,
+          payment_status: initialPaymentStatus,
           paid_amount: enrollment.paid_amount,
         },
         { onConflict: "student_id,course_id" }
@@ -436,7 +464,11 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      mode: "demo",
+      mode: isPendingManualPayment
+        ? "pending_payment"
+        : supabaseConfigured
+          ? "free"
+          : "demo",
       invoice,
       enrollment,
       pricing,

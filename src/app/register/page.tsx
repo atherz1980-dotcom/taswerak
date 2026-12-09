@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { signUpWithRole } from "@/lib/supabase/client";
@@ -16,6 +16,7 @@ import {
 type RegisterRole = "creator" | "student";
 
 function RegisterFormContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const initialRole: RegisterRole =
     searchParams.get("role") === "creator" ? "creator" : "student";
@@ -30,6 +31,7 @@ function RegisterFormContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registered, setRegistered] = useState(false);
+  const [needsEmailConfirm, setNeedsEmailConfirm] = useState(false);
 
   function sanitizeUsername(val: string) {
     return val
@@ -74,6 +76,14 @@ function RegisterFormContent() {
       return;
     }
 
+    if (result.mode === "supabase" && !result.requiresEmailConfirmation) {
+      router.push(
+        role === "creator" ? "/dashboard/creator" : "/dashboard/student"
+      );
+      return;
+    }
+
+    setNeedsEmailConfirm(Boolean(result.requiresEmailConfirmation));
     setRegistered(true);
   }
 
@@ -88,7 +98,9 @@ function RegisterFormContent() {
           <CheckCircleIcon className="h-6 w-6" />
         </div>
         <h2 className="mt-3 text-base font-bold text-emerald-950">
-          تم إنشاء حسابك التجريبي بنجاح
+          {needsEmailConfirm
+            ? "تحقق من بريدك الإلكتروني لتأكيد الحساب"
+            : "تم إنشاء حسابك التجريبي بنجاح"}
         </h2>
         <p className="mt-1.5 text-xs leading-relaxed text-emerald-800">
           مرحباً <strong>{fullName}</strong>! تم تسجيلك بصفتك{" "}
