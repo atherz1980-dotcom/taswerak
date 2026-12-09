@@ -157,11 +157,14 @@ dialog::backdrop {
 
   .animate-fade-up,
   .animate-word-rotate,
-  .animate-marquee-rtl,
   .animate-slider-progress,
   .animate-pulse,
   .animate-ping {
     animation: none !important;
     transition: none !important;
+  }
+
+  .animate-marquee-rtl {
+    animation-duration: 38s;
   }
 }
