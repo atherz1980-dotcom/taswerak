@@ -9,7 +9,13 @@ import {
   MOCK_STUDENTS,
   MOCK_STUDENT_SUBSCRIPTIONS,
 } from "@/data/mockData";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import {
+  DEFAULT_PLATFORM_SETTINGS,
+} from "@/lib/data-service";
+import {
+  isStripeConfigured,
+  isSupabaseConfigured,
+} from "@/lib/supabase/config";
 import {
   getServerAuthSession,
   getSupabaseServiceClient,
@@ -53,6 +59,9 @@ export async function GET() {
         coupons: MOCK_COUPONS,
         membershipPlans: MOCK_MEMBERSHIP_PLANS,
         studentSubscriptions: MOCK_STUDENT_SUBSCRIPTIONS,
+        platformSettings: DEFAULT_PLATFORM_SETTINGS,
+        creatorPayouts: [],
+        stripeServerConfigured: isStripeConfigured(),
       });
     }
 
@@ -80,6 +89,8 @@ export async function GET() {
       couponsRes,
       plansRes,
       subsRes,
+      settingsRes,
+      payoutsRes,
     ] = await Promise.all([
       db.from("profiles").select("*").order("created_at", { ascending: false }),
       db.from("courses").select("*").order("created_at", { ascending: false }),
@@ -97,6 +108,11 @@ export async function GET() {
         .from("student_subscriptions")
         .select("*")
         .order("started_at", { ascending: false }),
+      db.from("platform_settings").select("*").eq("id", 1).maybeSingle(),
+      db
+        .from("creator_payouts")
+        .select("*")
+        .order("paid_at", { ascending: false }),
     ]);
 
     return NextResponse.json({
@@ -110,6 +126,9 @@ export async function GET() {
       coupons: couponsRes.data ?? [],
       membershipPlans: plansRes.data ?? [],
       studentSubscriptions: subsRes.data ?? [],
+      platformSettings: settingsRes.data ?? DEFAULT_PLATFORM_SETTINGS,
+      creatorPayouts: payoutsRes.data ?? [],
+      stripeServerConfigured: isStripeConfigured(),
     });
   } catch (err) {
     const message =

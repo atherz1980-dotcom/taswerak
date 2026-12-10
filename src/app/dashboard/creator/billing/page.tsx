@@ -30,8 +30,6 @@ export default function CreatorBillingPage() {
     toggleCoupon,
     deleteCoupon,
     updateCreatorProfile,
-    toggleStripeConnection,
-    toggleStripeMode,
     markInvoicePaid,
   } = useCreatorDashboard();
 
@@ -176,7 +174,7 @@ export default function CreatorBillingPage() {
           }`}
         >
           <CreditCardIcon className="h-4 w-4" />
-          <span>Stripe والضريبة (VAT)</span>
+          <span>التحصيل والضريبة (VAT)</span>
         </button>
       </div>
 
@@ -521,77 +519,41 @@ export default function CreatorBillingPage() {
       {/* تبويب 3: بوابة الدفع Stripe وإعدادات الضريبة VAT */}
       {activeTab === "tax_stripe" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* بطاقة Stripe */}
+          {/* بطاقة التحصيل المركزي عبر المنصة */}
           <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-ink-primary">
-                  بوابة الدفع الإلكتروني (Stripe Connect)
+                  تحصيل المدفوعات والمستحقات عبر المنصة
                 </h2>
-                <p className="mt-1 text-xs text-ink-secondary">
-                  استقبل مدفوعات البطاقات وApple Pay مباشرةً في حسابك مع تحويل
-                  تلقائي للعوائد.
+                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                  تتم جميع عمليات الدفع الإلكتروني مركزيّاً عبر حساب المنصة
+                  (Stripe)، ثم تقوم إدارة المنصة بتسوية وتحويل مستحقاتك بعد
+                  خصم عمولة المنصة المتفق عليها.
                 </p>
               </div>
-              <StatusBadge
-                label={
-                  activeCreator.stripe_connected ? "متصل" : "غير متصل"
-                }
-                tone={activeCreator.stripe_connected ? "emerald" : "amber"}
-                withDot
-              />
+              <StatusBadge label="مُدار مركزياً" tone="emerald" withDot />
             </div>
 
             <div className="mt-5 space-y-3 rounded-xl border border-border-subtle bg-bg-canvas p-4 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-ink-muted">معرّف الحساب (Account ID)</span>
-                <span className="font-mono font-semibold text-ink-primary">
-                  {activeCreator.stripe_account_id ?? "غير مربوط بعد"}
+                <span className="text-ink-muted">مسار التحصيل</span>
+                <span className="font-semibold text-ink-primary">
+                  حساب المنصة الرئيسي (Admin)
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-ink-muted">بيئة التشغيل</span>
-                <span className="font-mono font-semibold text-ink-primary">
-                  {activeCreator.stripe_mode === "live"
-                    ? "Live (الإنتاج)"
-                    : "Test (تجريبي)"}
+                <span className="text-ink-muted">تحويل المستحقات</span>
+                <span className="font-semibold text-ink-primary">
+                  دوري / يدوي عبر إدارة المنصة
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-ink-muted">نقطة الربط</span>
+                <span className="text-ink-muted">حالة الفواتير</span>
                 <span className="font-mono text-[11px] text-ink-secondary">
-                  /api/checkout &amp; /api/webhooks/stripe
+                  متابعة فورية من جدول المعاملات
                 </span>
               </div>
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={toggleStripeConnection}
-                className={`h-10 rounded-xl px-4 text-xs font-semibold transition-colors ${
-                  activeCreator.stripe_connected
-                    ? "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                    : "bg-ink-primary text-white hover:bg-zinc-800"
-                }`}
-              >
-                {activeCreator.stripe_connected
-                  ? "فصل حساب Stripe"
-                  : "ربط حساب Stripe الآن"}
-              </button>
-
-              {activeCreator.stripe_connected && (
-                <button
-                  type="button"
-                  onClick={toggleStripeMode}
-                  className="h-10 rounded-xl border border-border-subtle bg-bg-canvas px-4 text-xs font-semibold text-ink-primary hover:bg-bg-subtle"
-                >
-                  تبديل إلى{" "}
-                  {activeCreator.stripe_mode === "live"
-                    ? "Test Mode"
-                    : "Live Mode"}
-                </button>
-              )}
             </div>
           </section>
 

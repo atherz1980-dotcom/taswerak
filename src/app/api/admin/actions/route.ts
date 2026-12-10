@@ -66,7 +66,28 @@ type AdminActionBody =
         | "lighting_studio";
       status: "published" | "draft";
     }
-  | { action: "update_course_price"; courseId: string; price: number };
+  | { action: "update_course_price"; courseId: string; price: number }
+  | {
+      action: "update_platform_settings";
+      settings: {
+        site_name: string;
+        site_tagline: string;
+        support_email: string;
+        support_phone: string;
+        platform_commission_rate: number;
+        stripe_enabled: boolean;
+        stripe_mode: "test" | "live";
+        stripe_publishable_key?: string | null;
+        allow_creator_signup: boolean;
+        maintenance_mode: boolean;
+      };
+    }
+  | {
+      action: "record_creator_payout";
+      creatorId: string;
+      amount: number;
+      referenceNote?: string;
+    };
 
 export async function POST(request: Request) {
   try {
@@ -369,6 +390,46 @@ export async function POST(request: Request) {
           .from("courses")
           .update({ price: Math.max(0, Number(body.price) || 0) })
           .eq("id", body.courseId);
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "update_platform_settings": {
+        const s = body.settings;
+        const rate = Math.min(100, Math.max(0, Number(s.platform_commission_rate) || 0));
+        const { error } = await db.from("platform_settings").upsert({
+          id: 1,
+          site_name: s.site_name.trim() || "تصويرك",
+          site_tagline: s.site_tagline.trim(),
+          support_email: s.support_email.trim(),
+          support_phone: s.support_phone.trim(),
+          platform_commission_rate: rate,
+          stripe_enabled: Boolean(s.stripe_enabled),
+          stripe_mode: s.stripe_mode === "live" ? "live" : "test",
+          stripe_publishable_key: s.stripe_publishable_key?.trim() || null,
+          allow_creator_signup: Boolean(s.allow_creator_signup),
+          maintenance_mode: Boolean(s.maintenance_mode),
+          updated_at: new Date().toISOString(),
+        });
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "record_creator_payout": {
+        const amount = Number(body.amount);
+        if (!Number.isFinite(amount) || amount <= 0) {
+          return NextResponse.json(
+            { ok: false, error: "مبلغ التحويل يجب أن يكون أكبر من صفر." },
+            { status: 400 }
+          );
+        }
+        const { error } = await db.from("creator_payouts").insert({
+          creator_id: body.creatorId,
+          amount,
+          status: "paid",
+          reference_note: body.referenceNote?.trim() || "تحويل مستحقات من الإدارة",
+          paid_at: new Date().toISOString(),
+        });
         if (error) throw error;
         return NextResponse.json({ ok: true });
       }

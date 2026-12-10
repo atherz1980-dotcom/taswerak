@@ -8,7 +8,11 @@ import { LandingSlider } from "@/components/landing/LandingSlider";
 import { RevealOnScroll } from "@/components/landing/RevealOnScroll";
 import { HomeCatalog } from "@/components/courses/HomeCatalog";
 import { MOCK_FAQS } from "@/data/mockData";
-import { fetchInstructors, fetchPublishedCourses } from "@/lib/data-service";
+import {
+  fetchInstructors,
+  fetchPlatformSettings,
+  fetchPublishedCourses,
+} from "@/lib/data-service";
 import {
   ArrowLeftIcon,
   CameraIcon,
@@ -118,12 +122,30 @@ async function FeaturedCreatorsSection() {
   );
 }
 
+async function MaintenanceBanner() {
+  const settings = await fetchPlatformSettings();
+  if (!settings.maintenance_mode) return null;
+  return (
+    <div className="border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-center text-xs font-semibold text-amber-900">
+      تنبيه: المنصة في وضع الصيانة المؤقتة حالياً — بعض العمليات قد تكون محدودة.
+    </div>
+  );
+}
+
+async function HomeFooterWithSettings() {
+  const settings = await fetchPlatformSettings();
+  return <Footer settings={settings} />;
+}
+
 export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-bg-canvas">
       <Navbar />
 
       <main className="flex-1">
+        <Suspense fallback={null}>
+          <MaintenanceBanner />
+        </Suspense>
         <LandingHero />
 
         {/* شبكة المزايا 2×2 بأسلوب nzmly */}
@@ -447,7 +469,9 @@ export default function HomePage() {
         </section>
       </main>
 
-      <Footer />
+      <Suspense fallback={<Footer />}>
+        <HomeFooterWithSettings />
+      </Suspense>
     </div>
   );
 }

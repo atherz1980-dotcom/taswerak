@@ -6,23 +6,33 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { formatPriceSAR } from "@/lib/format";
 import { signOutCurrentUser } from "@/lib/supabase/client";
+import type { CreatorPayout, PlatformSettings } from "@/types";
 import {
   BookOpenIcon,
   CheckCircleIcon,
   CloseIcon,
+  CreditCardIcon,
   ExternalLinkIcon,
   LayoutDashboardIcon,
   MenuIcon,
   ReceiptIcon,
   RefreshIcon,
   RepeatIcon,
+  SettingsIcon,
   ShieldCheckIcon,
   StarIcon,
   TrashIcon,
   UsersIcon,
 } from "@/components/ui/Icons";
 
-type AdminTab = "overview" | "users" | "courses" | "billing" | "access";
+type AdminTab =
+  | "overview"
+  | "users"
+  | "courses"
+  | "billing"
+  | "payouts"
+  | "access"
+  | "settings";
 
 interface AdminProfile {
   id: string;
@@ -109,6 +119,9 @@ interface AdminOverviewResponse {
   invoices: AdminInvoice[];
   coupons: AdminCoupon[];
   studentSubscriptions: AdminSubscription[];
+  platformSettings?: PlatformSettings;
+  creatorPayouts?: CreatorPayout[];
+  stripeServerConfigured?: boolean;
 }
 
 const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboardIcon }[] = [
@@ -116,7 +129,9 @@ const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboardIcon
   { id: "users", label: "المستخدمون والمدربون", icon: UsersIcon },
   { id: "courses", label: "الدورات والمنتجات", icon: BookOpenIcon },
   { id: "billing", label: "المالية والفواتير", icon: ReceiptIcon },
+  { id: "payouts", label: "توزيع النسب والمستحقات", icon: CreditCardIcon },
   { id: "access", label: "التسجيلات والاشتراكات", icon: RepeatIcon },
+  { id: "settings", label: "إعدادات الموقع وStripe", icon: SettingsIcon },
 ];
 
 export function AdminDashboardClient() {
@@ -136,6 +151,24 @@ export function AdminDashboardClient() {
   const [invoices, setInvoices] = useState<AdminInvoice[]>([]);
   const [coupons, setCoupons] = useState<AdminCoupon[]>([]);
   const [subscriptions, setSubscriptions] = useState<AdminSubscription[]>([]);
+  const [payouts, setPayouts] = useState<CreatorPayout[]>([]);
+  const [stripeServerConfigured, setStripeServerConfigured] = useState(false);
+  const [settingsForm, setSettingsForm] = useState<PlatformSettings>({
+    id: 1,
+    site_name: "تصويرك",
+    site_tagline: "منصة المدربين وصناع المحتوى في التصوير والفيديو",
+    support_email: "support@taswerak.com",
+    support_phone: "+966500000000",
+    platform_commission_rate: 15,
+    stripe_enabled: false,
+    stripe_mode: "test",
+    stripe_publishable_key: "",
+    allow_creator_signup: true,
+    maintenance_mode: false,
+  });
+  const [payoutCreatorId, setPayoutCreatorId] = useState("");
+  const [payoutAmount, setPayoutAmount] = useState("");
+  const [payoutNote, setPayoutNote] = useState("");
 
   // فلاتر البحث
   const [userSearch, setUserSearch] = useState("");
@@ -190,6 +223,11 @@ export function AdminDashboardClient() {
       setInvoices(data.invoices ?? []);
       setCoupons(data.coupons ?? []);
       setSubscriptions(data.studentSubscriptions ?? []);
+      setPayouts(data.creatorPayouts ?? []);
+      setStripeServerConfigured(Boolean(data.stripeServerConfigured));
+      if (data.platformSettings) {
+        setSettingsForm(data.platformSettings);
+      }
     } catch {
       setErrorMsg("حدث خطأ في الاتصال بالخادم.");
     } finally {
@@ -1460,6 +1498,389 @@ export function AdminDashboardClient() {
                 </section>
               </div>
             </div>
+          )}
+
+          {/* التبويب: توزيع النسب والمستحقات */}
+          {activeTab === "payouts" && (
+            <div className="space-y-6">
+              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-ink-primary">
+                      توزيع النسب ومستحقات المدربين
+                    </h2>
+                    <p className="mt-0.5 text-xs text-ink-secondary">
+                      عمولة المنصة الحالية:{" "}
+                      <strong className="text-indigo-600">
+                        {settingsForm.platform_commission_rate}%
+                      </strong>{" "}
+                      • صافي حصة المدرب:{" "}
+                      <strong className="text-emerald-700">
+                        {Math.max(0, 100 - settingsForm.platform_commission_rate)}%
+                      </strong>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-right text-xs">
+                    <thead className="border-b border-border-subtle text-ink-muted">
+                      <tr>
+                        <th className="py-2.5 font-medium">المدرب</th>
+                        <th className="py-2.5 font-medium">إجمالي المبيعات</th>
+                        <th className="py-2.5 font-medium">حصة المنصة</th>
+                        <th className="py-2.5 font-medium">مستحق للمدرب</th>
+                        <th className="py-2.5 font-medium">تم تحويله</th>
+                        <th className="py-2.5 font-medium">المتبقي</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
+                      {profiles
+                        .filter((p) => p.role === "creator" || p.role === "admin")
+                        .map((creator) => {
+                          const gross = invoices
+                            .filter(
+                              (i) =>
+                                i.creator_id === creator.id &&
+                                i.payment_status === "paid"
+                            )
+                            .reduce((s, i) => s + Number(i.total_amount ?? 0), 0);
+                          const commission =
+                            (gross * Number(settingsForm.platform_commission_rate)) /
+                            100;
+                          const net = Math.max(0, gross - commission);
+                          const paidOut = payouts
+                            .filter(
+                              (po) =>
+                                po.creator_id === creator.id &&
+                                po.status === "paid"
+                            )
+                            .reduce((s, po) => s + Number(po.amount ?? 0), 0);
+                          const remaining = Math.max(0, net - paidOut);
+
+                          return (
+                            <tr key={creator.id}>
+                              <td className="py-3 font-semibold">{creator.full_name}</td>
+                              <td className="py-3 tabular-nums">
+                                {formatPriceSAR(gross)}
+                              </td>
+                              <td className="py-3 text-indigo-700 tabular-nums">
+                                {formatPriceSAR(commission)}
+                              </td>
+                              <td className="py-3 text-emerald-700 font-semibold tabular-nums">
+                                {formatPriceSAR(net)}
+                              </td>
+                              <td className="py-3 tabular-nums">
+                                {formatPriceSAR(paidOut)}
+                              </td>
+                              <td className="py-3 font-bold tabular-nums">
+                                {formatPriceSAR(remaining)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
+                <h3 className="text-sm font-bold text-ink-primary">
+                  تسجيل تحويل مالي لمدرب
+                </h3>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!payoutCreatorId || !payoutAmount) {
+                      showToast("اختر المدرب وأدخل المبلغ.");
+                      return;
+                    }
+                    void runAction(
+                      {
+                        action: "record_creator_payout",
+                        creatorId: payoutCreatorId,
+                        amount: Number(payoutAmount),
+                        referenceNote: payoutNote,
+                      },
+                      "تم تسجيل تحويل المستحقات بنجاح.",
+                      "payout"
+                    ).then((ok) => {
+                      if (ok) {
+                        setPayoutAmount("");
+                        setPayoutNote("");
+                      }
+                    });
+                  }}
+                  className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4"
+                >
+                  <select
+                    value={payoutCreatorId}
+                    onChange={(e) => setPayoutCreatorId(e.target.value)}
+                    className="h-10 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                  >
+                    <option value="">اختر المدرب...</option>
+                    {profiles
+                      .filter((p) => p.role === "creator" || p.role === "admin")
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.full_name}
+                        </option>
+                      ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    step="0.01"
+                    value={payoutAmount}
+                    onChange={(e) => setPayoutAmount(e.target.value)}
+                    placeholder="المبلغ (SAR)"
+                    className="h-10 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={payoutNote}
+                    onChange={(e) => setPayoutNote(e.target.value)}
+                    placeholder="رقم الحوالة أو ملاحظة"
+                    className="h-10 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busyId === "payout"}
+                    className="h-10 rounded-xl bg-ink-primary px-4 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                  >
+                    تسجيل التحويل
+                  </button>
+                </form>
+              </section>
+            </div>
+          )}
+
+          {/* التبويب: إعدادات المنصة وStripe المركزية */}
+          {activeTab === "settings" && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runAction(
+                  {
+                    action: "update_platform_settings",
+                    settings: settingsForm,
+                  },
+                  "تم حفظ إعدادات المنصة وتحديث الموقع الحي فوراً.",
+                  "save-settings"
+                );
+              }}
+              className="space-y-6"
+            >
+              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
+                <h2 className="text-base font-bold text-ink-primary">
+                  إعدادات الهوية والتواصل (تنعكس فوراً على الموقع الحي)
+                </h2>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-primary">
+                      اسم المنصة
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsForm.site_name}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({ ...s, site_name: e.target.value }))
+                      }
+                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-primary">
+                      بريد الدعم الفني
+                    </label>
+                    <input
+                      type="email"
+                      dir="ltr"
+                      value={settingsForm.support_email}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({
+                          ...s,
+                          support_email: e.target.value,
+                        }))
+                      }
+                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-primary">
+                      رقم الهاتف / الواتساب
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settingsForm.support_phone}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({
+                          ...s,
+                          support_phone: e.target.value,
+                        }))
+                      }
+                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-primary">
+                      نسبة عمولة المنصة (%)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.5"
+                      value={settingsForm.platform_commission_rate}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({
+                          ...s,
+                          platform_commission_rate: Number(e.target.value) || 0,
+                        }))
+                      }
+                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs tabular-nums"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-ink-primary">
+                      الوصف التعريفي للمنصة (يظهر في الفوتر)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={settingsForm.site_tagline}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({
+                          ...s,
+                          site_tagline: e.target.value,
+                        }))
+                      }
+                      className="mt-1.5 w-full rounded-xl border border-border-subtle bg-bg-canvas p-3 text-xs"
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-ink-primary">
+                      بوابة الدفع المركزية Stripe (حساب الأدمن فقط)
+                    </h2>
+                    <p className="mt-0.5 text-xs text-ink-secondary">
+                      تصل جميع مدفوعات الطلاب إلى حساب المنصة الرئيسي ثم توزَّع
+                      على المدربين.
+                    </p>
+                  </div>
+                  <span
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                      stripeServerConfigured
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-amber-50 text-amber-800"
+                    }`}
+                  >
+                    {stripeServerConfigured
+                      ? "مفتاح الخادم STRIPE_SECRET_KEY مضبوط"
+                      : "مفتاح STRIPE_SECRET_KEY غير مضاف بعد"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-primary">
+                      وضع التشغيل (Stripe Mode)
+                    </label>
+                    <select
+                      value={settingsForm.stripe_mode}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({
+                          ...s,
+                          stripe_mode:
+                            e.target.value === "live" ? "live" : "test",
+                        }))
+                      }
+                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                    >
+                      <option value="test">Test (تجريبي)</option>
+                      <option value="live">Live (إنتاج حي)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-primary">
+                      المفتاح العام (Publishable Key)
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settingsForm.stripe_publishable_key ?? ""}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({
+                          ...s,
+                          stripe_publishable_key: e.target.value,
+                        }))
+                      }
+                      placeholder="pk_live_... أو pk_test_..."
+                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-6 pt-2 text-xs font-medium">
+                  <label className="inline-flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={settingsForm.stripe_enabled}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({
+                          ...s,
+                          stripe_enabled: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 rounded accent-ink-primary"
+                    />
+                    <span>تفعيل الدفع عبر Stripe للطلاب</span>
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={settingsForm.allow_creator_signup}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({
+                          ...s,
+                          allow_creator_signup: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 rounded accent-ink-primary"
+                    />
+                    <span>السماح بتسجيل مدربين جدد</span>
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-amber-800">
+                    <input
+                      type="checkbox"
+                      checked={settingsForm.maintenance_mode}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({
+                          ...s,
+                          maintenance_mode: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 rounded accent-amber-600"
+                    />
+                    <span>تفعيل شريط وضع الصيانة على الموقع الحي</span>
+                  </label>
+                </div>
+              </section>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={busyId === "save-settings"}
+                  className="h-11 rounded-xl bg-ink-primary px-6 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  حفظ إعدادات المنصة
+                </button>
+              </div>
+            </form>
           )}
         </main>
       </div>

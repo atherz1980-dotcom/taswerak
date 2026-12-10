@@ -444,13 +444,43 @@ export async function syncStudentProgress(params: {
     .eq("course_id", params.courseId);
 }
 
+const PROFILE_UPDATABLE_FIELDS = new Set([
+  "full_name",
+  "email",
+  "username",
+  "title",
+  "specialty",
+  "city",
+  "phone",
+  "avatar_url",
+  "cover_url",
+  "bio",
+  "interests",
+  "billing_name",
+  "billing_address",
+  "billing_tax_number",
+  "social_links",
+  "portfolio",
+  "vat_enabled",
+  "vat_rate",
+  "tax_number",
+  "business_name",
+]);
+
 export async function syncProfileUpdate(
   userId: string,
   patch: Record<string, unknown>
 ): Promise<void> {
   const supabase = getSupabaseBrowserClient();
   if (!supabase) return;
-  await supabase.from("profiles").update(patch).eq("id", userId);
+  const safePatch: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (PROFILE_UPDATABLE_FIELDS.has(k) && v !== undefined) {
+      safePatch[k] = v;
+    }
+  }
+  if (Object.keys(safePatch).length === 0) return;
+  await supabase.from("profiles").update(safePatch).eq("id", userId);
 }
 
 export async function syncMembershipPlanUpsert(

@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Category } from "@/types";
 import { useCreatorDashboard } from "@/components/creator/CreatorStoreContext";
 import { CATEGORY_LABELS } from "@/lib/format";
+import { updateUserAuthEmail } from "@/lib/supabase/client";
 import { ExternalLinkIcon } from "@/components/ui/Icons";
 
 export default function CreatorProfileSettingsPage() {
@@ -32,6 +33,9 @@ function CreatorProfileForm({
   const [title, setTitle] = useState(initial.title);
   const [specialty, setSpecialty] = useState<Category>(initial.specialty);
   const [city, setCity] = useState(initial.city);
+  const [phone, setPhone] = useState(initial.phone ?? "");
+  const [email, setEmail] = useState("");
+  const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [bio, setBio] = useState(initial.bio);
   const [instagram, setInstagram] = useState(
     initial.social_links.instagram ?? ""
@@ -41,12 +45,21 @@ function CreatorProfileForm({
   const [xLink, setXLink] = useState(initial.social_links.x ?? "");
   const [website, setWebsite] = useState(initial.social_links.website ?? "");
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const cleanUsername = username
       .toLowerCase()
       .replace(/[^a-z0-9-_]/g, "")
       .trim();
+
+    if (email.trim()) {
+      const res = await updateUserAuthEmail(email.trim());
+      setEmailNotice(
+        res.ok
+          ? "تم إرسال رابط تأكيد البريد الجديد إلى بريدك."
+          : res.error ?? "تعذر تحديث البريد الإلكتروني."
+      );
+    }
 
     onSave({
       full_name: fullName.trim() || initial.full_name,
@@ -55,6 +68,7 @@ function CreatorProfileForm({
       specialty,
       specialty_label: CATEGORY_LABELS[specialty],
       city: city.trim(),
+      phone: phone.trim() || undefined,
       bio: bio.trim(),
       social_links: {
         instagram: instagram.trim() || undefined,
@@ -195,6 +209,45 @@ function CreatorProfileForm({
               onChange={(e) => setCity(e.target.value)}
               className="mt-1.5 h-11 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3.5 text-sm"
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-phone"
+              className="block text-sm font-medium text-ink-primary"
+            >
+              رقم الجوال
+            </label>
+            <input
+              id="prof-phone"
+              type="tel"
+              dir="ltr"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+966 50 000 0000"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3.5 font-mono text-xs"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-email"
+              className="block text-sm font-medium text-ink-primary"
+            >
+              تغيير البريد الإلكتروني (اختياري)
+            </label>
+            <input
+              id="prof-email"
+              type="email"
+              dir="ltr"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="new-email@example.com"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3.5 font-mono text-xs"
+            />
+            {emailNotice && (
+              <p className="mt-1 text-[11px] text-indigo-700">{emailNotice}</p>
+            )}
           </div>
 
           <div className="sm:col-span-2">

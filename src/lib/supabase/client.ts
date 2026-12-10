@@ -150,6 +150,23 @@ export async function signOutCurrentUser(): Promise<void> {
   await client.auth.signOut();
 }
 
+export async function updateUserAuthEmail(newEmail: string): Promise<{
+  ok: boolean;
+  error?: string;
+}> {
+  const client = getSupabaseBrowserClient();
+  if (!client) return { ok: true };
+  const clean = newEmail.trim().toLowerCase();
+  if (!clean || !clean.includes("@")) {
+    return { ok: false, error: "يرجى إدخال بريد إلكتروني صحيح." };
+  }
+  const { error } = await client.auth.updateUser({ email: clean });
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
 export async function sendPasswordReset(
   email: string,
   redirectTo?: string

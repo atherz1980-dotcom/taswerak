@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Category, Student } from "@/types";
 import { useStudentDashboard } from "@/components/student/StudentStoreContext";
 import { CATEGORY_LABELS } from "@/lib/format";
+import { updateUserAuthEmail } from "@/lib/supabase/client";
 
 const AVATAR_OPTIONS = [
   { url: "/images/avatar-1.svg", label: "رمزية 1" },
@@ -33,6 +34,8 @@ function StudentProfileForm({
   onSave: (patch: Partial<Student>) => void;
 }) {
   const [fullName, setFullName] = useState(initial.full_name);
+  const [email, setEmail] = useState(initial.email);
+  const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState(
     initial.avatar_url || "/images/avatar-1.svg"
   );
@@ -56,8 +59,20 @@ function StudentProfileForm({
     );
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (
+      email.trim() &&
+      email.trim().toLowerCase() !== initial.email.toLowerCase()
+    ) {
+      const res = await updateUserAuthEmail(email.trim());
+      setEmailNotice(
+        res.ok
+          ? "تم إرسال رابط تأكيد البريد الجديد إلى بريدك."
+          : res.error ?? "تعذر تحديث البريد الإلكتروني."
+      );
+    }
+
     onSave({
       full_name: fullName.trim() || initial.full_name,
       avatar_url: avatarUrl,
@@ -155,10 +170,14 @@ function StudentProfileForm({
             <input
               id="stu-email"
               type="email"
-              disabled
-              value={initial.email}
-              className="mt-1.5 h-11 w-full rounded-xl border border-border-subtle bg-bg-subtle px-3.5 font-mono text-xs text-ink-muted"
+              dir="ltr"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mt-1.5 h-11 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3.5 font-mono text-xs text-ink-primary"
             />
+            {emailNotice && (
+              <p className="mt-1 text-[11px] text-indigo-700">{emailNotice}</p>
+            )}
           </div>
 
           <div>
