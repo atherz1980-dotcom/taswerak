@@ -120,6 +120,7 @@ export interface Instructor {
   specialty_label: string;
   bio: string;
   city: string;
+  phone?: string;
   avatar_url: string;
   cover_url: string;
   verified: boolean;
@@ -310,4 +311,34 @@ export interface FAQItem {
   question: string;
   answer: string;
   audience: "all" | "creator" | "student";
+}
+
+/**
+ * إعدادات المنصة العامة (تُدار من لوحة الأدمن وتنعكس على الموقع الحي)
+ */
+export interface PlatformSettings {
+  id: number;
+  site_name: string;
+  site_tagline: string;
+  support_email: string;
+  support_phone: string;
+  platform_commission_rate: number;
+  stripe_enabled: boolean;
+  stripe_mode: "test" | "live";
+  stripe_publishable_key?: string | null;
+  allow_creator_signup: boolean;
+  maintenance_mode: boolean;
+  updated_at?: string;
+}
+
+/**
+ * سجل تحويل مستحقات المدرب من الأدمن
+ */
+export interface CreatorPayout {
+  id: string;
+  creator_id: string;
+  amount: number;
+  status: "pending" | "paid";
+  reference_note?: string | null;
+  paid_at: string;
 }

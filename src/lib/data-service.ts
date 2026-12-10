@@ -4,6 +4,7 @@ import type {
   CreatorMembershipPlan,
   Instructor,
   Lesson,
+  PlatformSettings,
   PortfolioItem,
   SocialLinks,
 } from "@/types";
@@ -16,7 +17,10 @@ import {
   getMembershipPlanByCreatorId as getMockMembershipPlanByCreatorId,
   getPublishedCourses as getMockPublishedCourses,
 } from "@/data/mockData";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  getSupabaseServerClient,
+  getSupabaseServiceClient,
+} from "@/lib/supabase/server";
 
 /**
  * طبقة جلب البيانات الموحدة:
@@ -42,20 +46,24 @@ function mapCourseRow(row: RawCourse): Course {
             lessons: Array.isArray(mod.lessons)
               ? [...mod.lessons]
                   .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-                  .map((les, lIdx) => ({
-                    id: les.id ?? "",
-                    module_id: les.module_id ?? moduleId,
-                    course_id: les.course_id ?? courseId,
-                    title: les.title ?? "",
-                    description: les.description ?? "",
-                    duration_minutes: les.duration_minutes ?? 0,
-                    is_free_preview: Boolean(les.is_free_preview),
-                    video_url: les.video_url ?? undefined,
-                    attachments: Array.isArray(les.attachments)
-                      ? les.attachments
-                      : [],
-                    sort_order: les.sort_order ?? lIdx + 1,
-                  }))
+                  .map((les, lIdx) => {
+                    const isFree = Boolean(les.is_free_preview);
+                    return {
+                      id: les.id ?? "",
+                      module_id: les.module_id ?? moduleId,
+                      course_id: les.course_id ?? courseId,
+                      title: les.title ?? "",
+                      description: les.description ?? "",
+                      duration_minutes: les.duration_minutes ?? 0,
+                      is_free_preview: isFree,
+                      video_url: isFree ? (les.video_url ?? undefined) : undefined,
+                      attachments:
+                        isFree && Array.isArray(les.attachments)
+                          ? les.attachments
+                          : [],
+                      sort_order: les.sort_order ?? lIdx + 1,
+                    };
+                  })
               : [],
           };
         })
@@ -117,6 +125,7 @@ export function mapInstructorRow(row: Record<string, unknown>): Instructor {
     specialty_label: String(row.specialty_label ?? "التصوير الفوتوغرافي"),
     bio: String(row.bio ?? ""),
     city: String(row.city ?? ""),
+    phone: row.phone ? String(row.phone) : undefined,
     avatar_url: String(row.avatar_url ?? "/images/creator-tariq.svg"),
     cover_url: String(row.cover_url ?? "/images/banner-tariq.svg"),
     verified: Boolean(row.verified),
@@ -180,7 +189,7 @@ export async function fetchInstructors(): Promise<Instructor[]> {
 export async function fetchCourseBySlug(
   slug: string
 ): Promise<Course | undefined> {
-  const supabase = getSupabaseServerClient();
+  const supabase = getSupabaseServiceClient() ?? getSupabaseServerClient();
   if (!supabase) return getMockCourseBySlug(slug);
 
   const { data, error } = await supabase
@@ -269,4 +278,39 @@ export async function fetchMembershipPlanByCreatorId(
     return undefined;
   }
   return data as unknown as CreatorMembershipPlan;
+}
+
+export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
+  id: 1,
+  site_name: "تصويرك",
+  site_tagline: "منصة المدربين وصناع المحتوى في التصوير والفيديو",
+  support_email: "support@taswerak.com",
+  support_phone: "+966500000000",
+  platform_commission_rate: 15,
+  stripe_enabled: false,
+  stripe_mode: "test",
+  stripe_publishable_key: null,
+  allow_creator_signup: true,
+  maintenance_mode: false,
+};
+
+export async function fetchPlatformSettings(): Promise<PlatformSettings> {
+  const supabase = getSupabaseServerClient();
+  if (!supabase) return DEFAULT_PLATFORM_SETTINGS;
+
+  const { data, error } = await supabase
+    .from("platform_settings")
+    .select("*")
+    .eq("id", 1)
+    .maybeSingle();
+
+  if (error || !data) return DEFAULT_PLATFORM_SETTINGS;
+  return {
+    ...DEFAULT_PLATFORM_SETTINGS,
+    ...(data as Partial<PlatformSettings>),
+    platform_commission_rate: Number(
+      (data as { platform_commission_rate?: number }).platform_commission_rate ??
+        15
+    ),
+  };
 }

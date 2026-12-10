@@ -185,6 +185,12 @@ function CourseEditorInner({
   const [lessonDesc, setLessonDesc] = useState("");
   const [lessonDuration, setLessonDuration] = useState("15");
   const [lessonFreePreview, setLessonFreePreview] = useState(false);
+  const [lessonVideoUrl, setLessonVideoUrl] = useState("");
+  const [lessonAttachmentTitle, setLessonAttachmentTitle] = useState("");
+  const [lessonAttachmentUrl, setLessonAttachmentUrl] = useState("");
+  const [lessonAttachmentType, setLessonAttachmentType] = useState<
+    "pdf" | "preset" | "lut" | "template" | "raw" | "zip"
+  >("pdf");
 
   const statusMeta = getCourseStatusMeta(course.status);
   const numericPrice = Math.max(0, Number(price) || 0);
@@ -232,6 +238,10 @@ function CourseEditorInner({
     setLessonDesc("");
     setLessonDuration("15");
     setLessonFreePreview(false);
+    setLessonVideoUrl("");
+    setLessonAttachmentTitle("");
+    setLessonAttachmentUrl("");
+    setLessonAttachmentType("pdf");
   }
 
   function openEditLessonModal(moduleId: string, lesson: Lesson) {
@@ -241,12 +251,31 @@ function CourseEditorInner({
     setLessonDesc(lesson.description);
     setLessonDuration(String(lesson.duration_minutes));
     setLessonFreePreview(lesson.is_free_preview);
+    setLessonVideoUrl(lesson.video_url ?? "");
+    const firstAtt = lesson.attachments?.[0];
+    setLessonAttachmentTitle(firstAtt?.title ?? "");
+    setLessonAttachmentUrl(firstAtt?.url ?? "");
+    setLessonAttachmentType(firstAtt?.file_type ?? "pdf");
   }
 
   function handleSaveLesson(e: React.FormEvent) {
     e.preventDefault();
     if (!lessonTitle.trim()) return;
     const duration = Math.max(1, Number(lessonDuration) || 10);
+    const attachments =
+      lessonAttachmentTitle.trim() && lessonAttachmentUrl.trim()
+        ? [
+            {
+              id:
+                editingLesson?.lesson.attachments?.[0]?.id ??
+                `att-${Date.now().toString(36)}`,
+              title: lessonAttachmentTitle.trim(),
+              file_type: lessonAttachmentType,
+              file_size: "ملف مرفق",
+              url: lessonAttachmentUrl.trim(),
+            },
+          ]
+        : [];
 
     if (editingLesson) {
       onUpdateLesson(
@@ -258,6 +287,8 @@ function CourseEditorInner({
           description: lessonDesc.trim(),
           duration_minutes: duration,
           is_free_preview: lessonFreePreview,
+          video_url: lessonVideoUrl.trim() || undefined,
+          attachments,
         }
       );
       setEditingLesson(null);
@@ -267,6 +298,8 @@ function CourseEditorInner({
         description: lessonDesc.trim() || "شرح تطبيقي للدرس.",
         duration_minutes: duration,
         is_free_preview: lessonFreePreview,
+        video_url: lessonVideoUrl.trim() || undefined,
+        attachments,
       });
       setLessonModalModuleId(null);
     }
@@ -1011,6 +1044,63 @@ function CourseEditorInner({
                 <span>إتاحة للمعاينة المجانية</span>
               </label>
             </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="lesson-video-url"
+              className="block text-sm font-medium text-ink-primary"
+            >
+              رابط الفيديو (MP4 / YouTube / Vimeo)
+            </label>
+            <input
+              id="lesson-video-url"
+              type="url"
+              dir="ltr"
+              value={lessonVideoUrl}
+              onChange={(e) => setLessonVideoUrl(e.target.value)}
+              placeholder="https://..."
+              className="mt-1.5 h-11 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3.5 text-sm font-mono"
+            />
+          </div>
+
+          <div className="rounded-xl border border-border-subtle bg-bg-canvas p-3.5 space-y-3">
+            <p className="text-xs font-semibold text-ink-primary">
+              مرفق للدرس (اختياري)
+            </p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <input
+                type="text"
+                value={lessonAttachmentTitle}
+                onChange={(e) => setLessonAttachmentTitle(e.target.value)}
+                placeholder="اسم الملف (مثال: دليل الإضاءة.pdf)"
+                className="h-9 rounded-lg border border-border-subtle bg-bg-surface px-3 text-xs sm:col-span-2"
+              />
+              <select
+                value={lessonAttachmentType}
+                onChange={(e) =>
+                  setLessonAttachmentType(
+                    e.target.value as typeof lessonAttachmentType
+                  )
+                }
+                className="h-9 rounded-lg border border-border-subtle bg-bg-surface px-2.5 text-xs"
+              >
+                <option value="pdf">PDF</option>
+                <option value="preset">Preset</option>
+                <option value="lut">LUT</option>
+                <option value="raw">RAW</option>
+                <option value="template">Template</option>
+                <option value="zip">ZIP</option>
+              </select>
+            </div>
+            <input
+              type="url"
+              dir="ltr"
+              value={lessonAttachmentUrl}
+              onChange={(e) => setLessonAttachmentUrl(e.target.value)}
+              placeholder="رابط تحميل المرفق (https://...)"
+              className="h-9 w-full rounded-lg border border-border-subtle bg-bg-surface px-3 text-xs font-mono"
+            />
           </div>
 
           <div className="flex justify-end gap-2.5 border-t border-border-subtle pt-4">

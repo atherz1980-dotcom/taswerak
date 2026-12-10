@@ -620,6 +620,7 @@ export function CreatorDashboardProvider({
       lessonId: string,
       patch: Partial<Lesson>
     ) => {
+      let updatedLesson: Lesson | undefined;
       commitState((prev) => ({
         ...prev,
         courses: prev.courses.map((c) => {
@@ -630,15 +631,18 @@ export function CreatorDashboardProvider({
               if (m.id !== moduleId) return m;
               return {
                 ...m,
-                lessons: m.lessons.map((l) =>
-                  l.id === lessonId ? { ...l, ...patch } : l
-                ),
+                lessons: m.lessons.map((l) => {
+                  if (l.id !== lessonId) return l;
+                  updatedLesson = { ...l, ...patch };
+                  return updatedLesson;
+                }),
               };
             }),
             updated_at: new Date().toISOString(),
           };
         }),
       }));
+      if (updatedLesson) void syncLessonUpsert(updatedLesson);
       showToast("تم تحديث الدرس.");
     },
     [showToast]

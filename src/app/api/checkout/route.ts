@@ -79,6 +79,18 @@ export async function POST(request: Request) {
 
     const supabaseAdmin = getSupabaseServiceClient();
 
+    let platformStripeEnabled = false;
+    if (supabaseAdmin) {
+      const { data: settingsRow } = await supabaseAdmin
+        .from("platform_settings")
+        .select("stripe_enabled")
+        .eq("id", 1)
+        .maybeSingle();
+      platformStripeEnabled = Boolean(settingsRow?.stripe_enabled);
+    }
+    const stripeActiveForPlatform =
+      isStripeConfigured() && (!supabaseConfigured || platformStripeEnabled);
+
     // =========================================================================
     // المسار 1: اشتراك شهري أو سنوي في باقة مدرب (mode === "subscription")
     // =========================================================================
@@ -126,7 +138,7 @@ export async function POST(request: Request) {
       }
 
       const pricing = buildSubscriptionPricing({ plan, interval, instructor });
-      const willUseStripe = isStripeConfigured() && pricing.total > 0;
+      const willUseStripe = stripeActiveForPlatform && pricing.total > 0;
       const now = new Date();
       const periodDays = interval === "annual" ? 365 : 30;
       const currentPeriodEnd = new Date(
@@ -329,7 +341,7 @@ export async function POST(request: Request) {
       coupon: validCoupon,
     });
 
-    const willUseStripe = isStripeConfigured() && pricing.total > 0;
+    const willUseStripe = stripeActiveForPlatform && pricing.total > 0;
     const isPendingManualPayment =
       supabaseConfigured && !willUseStripe && pricing.total > 0;
     const initialPaymentStatus =
@@ -361,7 +373,6 @@ export async function POST(request: Request) {
         cancelPath: `/courses/${encodeURIComponent(course.slug)}`,
         invoice,
         buyerEmail: studentEmail,
-        stripeAccountId: instructor?.stripe_account_id,
       });
 
       if (session) {
