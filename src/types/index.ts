@@ -136,6 +136,7 @@ export interface Instructor {
   stripe_connected: boolean;
   stripe_account_id?: string;
   stripe_mode?: "test" | "live";
+  meta_pixel_id?: string;
   created_at: string;
 }
 
@@ -341,4 +342,26 @@ export interface CreatorPayout {
   status: "pending" | "paid";
   reference_note?: string | null;
   paid_at: string;
+}
+
+export interface CourseReview {
+  id: string;
+  course_id: string;
+  student_id: string;
+  student_name: string;
+  rating: number;
+  comment: string;
+  is_verified: boolean;
+  created_at: string;
+}
+
+export interface CertificateRecord {
+  id: string;
+  certificate_code: string;
+  student_id: string;
+  student_name: string;
+  course_id: string;
+  course_title: string;
+  creator_name: string;
+  issued_at: string;
 }

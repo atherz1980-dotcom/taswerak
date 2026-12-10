@@ -7,11 +7,15 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { CourseEnrollmentCard } from "@/components/courses/CourseEnrollmentCard";
 import { CurriculumAccordion } from "@/components/courses/CurriculumAccordion";
+import { BeforeAfterSlider } from "@/components/courses/BeforeAfterSlider";
+import { ShareProductBar } from "@/components/courses/ShareProductBar";
+import { CourseReviewsSection } from "@/components/courses/CourseReviewsSection";
 import { CreatorMembershipCard } from "@/components/subscriptions/CreatorMembershipCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getPublishedCourses } from "@/data/mockData";
 import {
   fetchCourseBySlug,
+  fetchCourseReviews,
   fetchCoursesByCreatorId,
   fetchInstructorById,
   fetchMembershipPlanByCreatorId,
@@ -61,11 +65,13 @@ async function CourseDetailContent({ slug }: { slug: string }) {
     notFound();
   }
 
-  const [instructor, creatorCourses, initialPlan] = await Promise.all([
-    fetchInstructorById(course.creator_id),
-    fetchCoursesByCreatorId(course.creator_id),
-    fetchMembershipPlanByCreatorId(course.creator_id),
-  ]);
+  const [instructor, creatorCourses, initialPlan, courseReviews] =
+    await Promise.all([
+      fetchInstructorById(course.creator_id),
+      fetchCoursesByCreatorId(course.creator_id),
+      fetchMembershipPlanByCreatorId(course.creator_id),
+      fetchCourseReviews(course.id),
+    ]);
   const isWorkshopOrSession =
     course.product_type === "live_workshop" ||
     course.product_type === "in_person_workshop" ||
@@ -171,7 +177,23 @@ async function CourseDetailContent({ slug }: { slug: string }) {
                     </div>
                   )}
                 </div>
+
+                <div className="mt-4">
+                  <ShareProductBar title={course.title} slug={course.slug} />
+                </div>
               </div>
+
+              {(course.product_type === "digital_product" ||
+                course.category === "editing_color" ||
+                course.category === "photography" ||
+                course.category === "lighting_studio") && (
+                <div className="mt-8">
+                  <BeforeAfterSlider
+                    imageUrl={course.cover_image}
+                    title={course.title}
+                  />
+                </div>
+              )}
 
               {/* تفاصيل الورش والجلسات الفردية */}
               {isWorkshopOrSession && (
@@ -372,6 +394,13 @@ async function CourseDetailContent({ slug }: { slug: string }) {
                   </p>
                 </section>
               )}
+
+              <div className="mt-8">
+                <CourseReviewsSection
+                  courseId={course.id}
+                  initialReviews={courseReviews}
+                />
+              </div>
             </div>
 
             {/* العمود الجانبي: بطاقة التسجيل والشراء + خيار العضوية الشاملة */}

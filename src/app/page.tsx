@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { LandingHero } from "@/components/landing/LandingHero";
+import { LandingReviews } from "@/components/landing/LandingReviews";
 import { LandingSlider } from "@/components/landing/LandingSlider";
 import { RevealOnScroll } from "@/components/landing/RevealOnScroll";
 import { HomeCatalog } from "@/components/courses/HomeCatalog";
@@ -382,6 +383,9 @@ export default function HomePage() {
             </Suspense>
           </div>
         </section>
+
+        {/* قسم آراء عملاء ومتدربي تصويرك الموثّقين */}
+        <LandingReviews />
 
         {/* بانر الدعوة المتدرج بأسلوب nzmly */}
         <section className="px-4 pb-16 sm:px-6 lg:px-8">

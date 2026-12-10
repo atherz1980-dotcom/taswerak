@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { Lesson } from "@/types";
 import { useStudentDashboard } from "@/components/student/StudentStoreContext";
@@ -191,8 +192,10 @@ function ActiveLessonWorkspace({
     return firstIncomplete?.id ?? flatLessons[0]?.id ?? "";
   }, [flatLessons, enrollment.completed_lesson_ids]);
 
+  const router = useRouter();
   const [selectedLessonId, setSelectedLessonId] =
     useState<string>(initialLessonId);
+  const [issuingCert, setIssuingCert] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [watermarkSlot, setWatermarkSlot] = useState(0);
   const [shieldActive, setShieldActive] = useState(false);
@@ -291,6 +294,47 @@ function ActiveLessonWorkspace({
               أكملت {enrollment.completed_lesson_ids.length} من أصل{" "}
               {flatLessons.length} دروس
             </p>
+          )}
+          {enrollment.progress_percent >= 100 && (
+            <button
+              type="button"
+              disabled={issuingCert}
+              onClick={async () => {
+                setIssuingCert(true);
+                try {
+                  const res = await fetch("/api/certificates/issue", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      courseId: course.id,
+                      courseTitle: course.title,
+                      creatorName: instructor?.full_name ?? "مدرب تصويرك",
+                      studentName: enrollment.student_name,
+                    }),
+                  });
+                  const data = (await res.json()) as {
+                    ok: boolean;
+                    certificateCode?: string;
+                    error?: string;
+                  };
+                  if (res.ok && data.ok && data.certificateCode) {
+                    router.push(`/verify/${data.certificateCode}`);
+                  } else {
+                    showToast(data.error ?? "تعذر إصدار الشهادة.");
+                  }
+                } catch {
+                  showToast("تعذر الاتصال بالخادم.");
+                } finally {
+                  setIssuingCert(false);
+                }
+              }}
+              className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              <ShieldCheckIcon className="h-4 w-4" />
+              <span>
+                {issuingCert ? "جاري الإصدار..." : "إصدار وعرض شهادة الإتمام"}
+              </span>
+            </button>
           )}
         </div>
       </div>

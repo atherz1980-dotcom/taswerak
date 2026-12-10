@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { AffiliateTracker } from "@/components/AffiliateTracker";
 import "./globals.css";
 
 const ibmPlexArabic = IBM_Plex_Sans_Arabic({
@@ -37,6 +38,7 @@ export default function RootLayout({
       className={`${ibmPlexArabic.variable} ${ibmPlexMono.variable} h-full`}
     >
       <body className="min-h-full flex flex-col bg-bg-canvas text-ink-primary font-sans antialiased selection:bg-ink-primary selection:text-white">
+        <AffiliateTracker />
         {children}
       </body>
     </html>

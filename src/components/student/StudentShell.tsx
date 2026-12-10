@@ -19,6 +19,7 @@ import {
   RefreshIcon,
   RepeatIcon,
   SettingsIcon,
+  SparklesIcon,
 } from "@/components/ui/Icons";
 
 const STUDENT_NAV = [
@@ -50,6 +51,12 @@ const STUDENT_NAV = [
     href: "/dashboard/student/invoices",
     label: "المدفوعات والفواتير",
     icon: ReceiptIcon,
+    exact: false,
+  },
+  {
+    href: "/dashboard/student/affiliate",
+    label: "التسويق بالعمولة",
+    icon: SparklesIcon,
     exact: false,
   },
   {

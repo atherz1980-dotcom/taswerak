@@ -1,6 +1,7 @@
 import type {
   Course,
   CourseModule,
+  CourseReview,
   CreatorMembershipPlan,
   Instructor,
   Lesson,
@@ -149,6 +150,7 @@ export function mapInstructorRow(row: Record<string, unknown>): Instructor {
       row.stripe_mode === "live" || row.stripe_mode === "test"
         ? row.stripe_mode
         : undefined,
+    meta_pixel_id: row.meta_pixel_id ? String(row.meta_pixel_id) : undefined,
     created_at: String(row.created_at ?? new Date().toISOString().slice(0, 10)),
   };
 }
@@ -313,4 +315,20 @@ export async function fetchPlatformSettings(): Promise<PlatformSettings> {
         15
     ),
   };
+}
+
+export async function fetchCourseReviews(
+  courseId: string
+): Promise<CourseReview[]> {
+  const supabase = getSupabaseServerClient();
+  if (!supabase) return [];
+
+  const { data, error } = await supabase
+    .from("course_reviews")
+    .select("*")
+    .eq("course_id", courseId)
+    .order("created_at", { ascending: false });
+
+  if (error || !data) return [];
+  return data as unknown as CourseReview[];
 }

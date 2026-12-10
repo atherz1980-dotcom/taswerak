@@ -465,6 +465,7 @@ const PROFILE_UPDATABLE_FIELDS = new Set([
   "vat_rate",
   "tax_number",
   "business_name",
+  "meta_pixel_id",
 ]);
 
 export async function syncProfileUpdate(

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import type {
   Coupon,
   Course,
@@ -471,6 +472,43 @@ export async function POST(request: Request) {
         },
         { onConflict: "student_id,course_id" }
       );
+
+      // تتبع عمولة التسويق بالعمولة (Affiliate) إن وُجد كود إحالة
+      if (pricing.total > 0) {
+        const cookieStore = await cookies();
+        const refCode = cookieStore.get("taswerak_ref")?.value?.trim().toUpperCase();
+        if (refCode) {
+          const { data: affLink } = await supabaseAdmin
+            .from("affiliate_links")
+            .select("*")
+            .eq("code", refCode)
+            .eq("is_active", true)
+            .maybeSingle();
+
+          if (affLink && affLink.user_id !== effectiveStudentId) {
+            const commissionAmount = Number(
+              (
+                (pricing.total * Number(affLink.commission_rate ?? 10)) /
+                100
+              ).toFixed(2)
+            );
+            await supabaseAdmin.from("affiliate_referrals").insert({
+              affiliate_id: affLink.id,
+              buyer_name: invoice.buyer_name,
+              order_amount: pricing.total,
+              commission_amount: commissionAmount,
+              status: initialPaymentStatus === "paid" ? "approved" : "pending",
+            });
+            await supabaseAdmin
+              .from("affiliate_links")
+              .update({
+                conversions_count: Number(affLink.conversions_count ?? 0) + 1,
+                total_earned: Number(affLink.total_earned ?? 0) + commissionAmount,
+              })
+              .eq("id", affLink.id);
+          }
+        }
+      }
     }
 
     return NextResponse.json({

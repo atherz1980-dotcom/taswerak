@@ -297,6 +297,23 @@ export function CourseEnrollmentCard({
         </form>
       )}
 
+      {course.price > 0 && !existingEnrollment && (
+        <div className="mt-3 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-2.5 text-[11px] text-emerald-950">
+          <div className="flex items-center justify-between gap-2">
+            <span>
+              أو قسّمها على <strong>4 دفعات</strong> بدون فوائد عبر{" "}
+              <strong className="font-mono text-emerald-700">Tabby</strong>
+            </span>
+            <span className="font-bold tabular-nums">
+              {formatPriceSAR(Number((pricing.total / 4).toFixed(2)))} / شهر
+            </span>
+          </div>
+          <p className="mt-1 text-[10px] text-emerald-800">
+            مدعوم عبر ميسّر (مدى • Apple Pay • Visa • Mastercard)
+          </p>
+        </div>
+      )}
+
       {/* حالة نجاح الاشتراك أو عرض زر الاشتراك */}
       {createdInvoice ? (
         <div
