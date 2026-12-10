@@ -359,7 +359,6 @@ export async function POST(request: Request) {
           vat_included: true,
           cover_image: "/images/course-lighting.svg",
           duration_label: "4 ساعات",
-          lessons_count: 0,
         });
         if (error) throw error;
         return NextResponse.json({ ok: true });
@@ -382,7 +381,11 @@ export async function POST(request: Request) {
     }
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "تعذر تنفيذ الإجراء الإداري.";
+      err instanceof Error
+        ? err.message
+        : err && typeof err === "object" && "message" in err
+          ? String((err as { message: unknown }).message)
+          : "تعذر تنفيذ الإجراء الإداري.";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }
