@@ -56,6 +56,18 @@ interface AdminCourse {
   status: "draft" | "published" | "archived";
   price: number;
   featured?: boolean;
+  modules?: {
+    id: string;
+    title: string;
+    sort_order?: number;
+    lessons?: {
+      id: string;
+      title: string;
+      duration_minutes: number;
+      is_free_preview: boolean;
+      video_url?: string | null;
+    }[];
+  }[];
   students_count?: number;
   created_at?: string;
 }
@@ -169,6 +181,15 @@ export function AdminDashboardClient() {
   const [payoutCreatorId, setPayoutCreatorId] = useState("");
   const [payoutAmount, setPayoutAmount] = useState("");
   const [payoutNote, setPayoutNote] = useState("");
+  const [curriculumCourseId, setCurriculumCourseId] = useState<string | null>(null);
+  const [adminModuleTitle, setAdminModuleTitle] = useState("");
+  const [adminLessonModuleId, setAdminLessonModuleId] = useState("");
+  const [adminLessonTitle, setAdminLessonTitle] = useState("");
+  const [adminLessonDuration, setAdminLessonDuration] = useState("15");
+  const [adminLessonVideoUrl, setAdminLessonVideoUrl] = useState("");
+  const [adminLessonFree, setAdminLessonFree] = useState(false);
+  const [adminLessonAttTitle, setAdminLessonAttTitle] = useState("");
+  const [adminLessonAttUrl, setAdminLessonAttUrl] = useState("");
 
   // فلاتر البحث
   const [userSearch, setUserSearch] = useState("");
@@ -1154,23 +1175,39 @@ export function AdminDashboardClient() {
                             </button>
                           </td>
                           <td className="py-3">
-                            <button
-                              type="button"
-                              disabled={busyId === c.id}
-                              onClick={() => {
-                                if (window.confirm(`هل أنت متأكد من حذف "${c.title}" نهائياً؟`)) {
-                                  void runAction(
-                                    { action: "delete_course", courseId: c.id },
-                                    "تم حذف العرض نهائياً.",
-                                    c.id
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextId =
+                                    curriculumCourseId === c.id ? null : c.id;
+                                  setCurriculumCourseId(nextId);
+                                  setAdminLessonModuleId(
+                                    c.modules?.[0]?.id ?? ""
                                   );
-                                }
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
-                            >
-                              <TrashIcon className="h-3.5 w-3.5" />
-                              حذف
-                            </button>
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-bg-canvas px-2.5 py-1 text-[11px] font-semibold text-ink-primary hover:bg-bg-subtle"
+                              >
+                                المنهج ({c.modules?.length ?? 0})
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === c.id}
+                                onClick={() => {
+                                  if (window.confirm(`هل أنت متأكد من حذف "${c.title}" نهائياً؟`)) {
+                                    void runAction(
+                                      { action: "delete_course", courseId: c.id },
+                                      "تم حذف العرض نهائياً.",
+                                      c.id
+                                    );
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+                              >
+                                <TrashIcon className="h-3.5 w-3.5" />
+                                حذف
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1178,6 +1215,202 @@ export function AdminDashboardClient() {
                   </tbody>
                 </table>
               </div>
+
+              {curriculumCourseId &&
+                (() => {
+                  const selectedCourse = courses.find(
+                    (c) => c.id === curriculumCourseId
+                  );
+                  if (!selectedCourse) return null;
+                  const mods = selectedCourse.modules ?? [];
+                  return (
+                    <div className="rounded-2xl border border-indigo-200 bg-bg-canvas p-4 space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-bold text-ink-primary">
+                          إدارة منهج الدورة: {selectedCourse.title}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setCurriculumCourseId(null)}
+                          className="text-xs font-semibold text-ink-muted hover:text-ink-primary"
+                        >
+                          إغلاق
+                        </button>
+                      </div>
+
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!adminModuleTitle.trim()) return;
+                          void runAction(
+                            {
+                              action: "admin_add_module",
+                              courseId: selectedCourse.id,
+                              title: adminModuleTitle,
+                            },
+                            "تمت إضافة الوحدة بنجاح.",
+                            "admin-mod"
+                          ).then((ok) => {
+                            if (ok) setAdminModuleTitle("");
+                          });
+                        }}
+                        className="flex flex-wrap gap-2"
+                      >
+                        <input
+                          type="text"
+                          required
+                          value={adminModuleTitle}
+                          onChange={(e) => setAdminModuleTitle(e.target.value)}
+                          placeholder="اسم الوحدة الجديدة..."
+                          className="h-9 flex-1 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs"
+                        />
+                        <button
+                          type="submit"
+                          disabled={busyId === "admin-mod"}
+                          className="h-9 rounded-xl bg-ink-primary px-4 text-xs font-semibold text-white hover:bg-zinc-800"
+                        >
+                          + إضافة وحدة
+                        </button>
+                      </form>
+
+                      {mods.length > 0 && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const targetMod =
+                              adminLessonModuleId || mods[0]?.id;
+                            if (!targetMod || !adminLessonTitle.trim()) return;
+                            void runAction(
+                              {
+                                action: "admin_add_lesson",
+                                courseId: selectedCourse.id,
+                                moduleId: targetMod,
+                                title: adminLessonTitle,
+                                durationMinutes:
+                                  Number(adminLessonDuration) || 15,
+                                videoUrl: adminLessonVideoUrl,
+                                isFreePreview: adminLessonFree,
+                                attachmentTitle: adminLessonAttTitle,
+                                attachmentUrl: adminLessonAttUrl,
+                              },
+                              "تمت إضافة درس الفيديو بنجاح.",
+                              "admin-les"
+                            ).then((ok) => {
+                              if (ok) {
+                                setAdminLessonTitle("");
+                                setAdminLessonVideoUrl("");
+                                setAdminLessonAttTitle("");
+                                setAdminLessonAttUrl("");
+                              }
+                            });
+                          }}
+                          className="grid grid-cols-1 gap-2.5 rounded-xl border border-border-subtle bg-bg-surface p-3 sm:grid-cols-2 lg:grid-cols-4"
+                        >
+                          <select
+                            value={adminLessonModuleId || mods[0]?.id || ""}
+                            onChange={(e) =>
+                              setAdminLessonModuleId(e.target.value)
+                            }
+                            className="h-9 rounded-lg border border-border-subtle bg-bg-canvas px-2.5 text-xs"
+                          >
+                            {mods.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.title}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            required
+                            value={adminLessonTitle}
+                            onChange={(e) => setAdminLessonTitle(e.target.value)}
+                            placeholder="عنوان درس الفيديو"
+                            className="h-9 rounded-lg border border-border-subtle bg-bg-canvas px-2.5 text-xs"
+                          />
+                          <input
+                            type="url"
+                            dir="ltr"
+                            value={adminLessonVideoUrl}
+                            onChange={(e) =>
+                              setAdminLessonVideoUrl(e.target.value)
+                            }
+                            placeholder="رابط الفيديو (https://...)"
+                            className="h-9 rounded-lg border border-border-subtle bg-bg-canvas px-2.5 text-xs font-mono"
+                          />
+                          <input
+                            type="number"
+                            min={1}
+                            value={adminLessonDuration}
+                            onChange={(e) =>
+                              setAdminLessonDuration(e.target.value)
+                            }
+                            placeholder="المدة (د)"
+                            className="h-9 rounded-lg border border-border-subtle bg-bg-canvas px-2.5 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={adminLessonAttTitle}
+                            onChange={(e) =>
+                              setAdminLessonAttTitle(e.target.value)
+                            }
+                            placeholder="اسم مرفق (اختياري)"
+                            className="h-9 rounded-lg border border-border-subtle bg-bg-canvas px-2.5 text-xs"
+                          />
+                          <input
+                            type="url"
+                            dir="ltr"
+                            value={adminLessonAttUrl}
+                            onChange={(e) =>
+                              setAdminLessonAttUrl(e.target.value)
+                            }
+                            placeholder="رابط المرفق (اختياري)"
+                            className="h-9 rounded-lg border border-border-subtle bg-bg-canvas px-2.5 text-xs font-mono"
+                          />
+                          <label className="flex items-center gap-2 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={adminLessonFree}
+                              onChange={(e) =>
+                                setAdminLessonFree(e.target.checked)
+                              }
+                            />
+                            <span>معاينة مجانية</span>
+                          </label>
+                          <button
+                            type="submit"
+                            disabled={busyId === "admin-les"}
+                            className="h-9 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+                          >
+                            + إضافة درس
+                          </button>
+                        </form>
+                      )}
+
+                      <div className="space-y-2">
+                        {mods.map((m) => (
+                          <div
+                            key={m.id}
+                            className="rounded-xl border border-border-subtle bg-bg-surface p-3 text-xs"
+                          >
+                            <p className="font-bold text-ink-primary">
+                              {m.title} ({m.lessons?.length ?? 0} دروس)
+                            </p>
+                            {m.lessons && m.lessons.length > 0 && (
+                              <ul className="mt-1.5 space-y-1 text-ink-secondary">
+                                {m.lessons.map((l) => (
+                                  <li key={l.id}>
+                                    • {l.title} ({l.duration_minutes} د)
+                                    {l.is_free_preview ? " — معاينة مجانية" : ""}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
             </section>
           )}
 

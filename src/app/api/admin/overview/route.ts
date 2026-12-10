@@ -93,7 +93,10 @@ export async function GET() {
       payoutsRes,
     ] = await Promise.all([
       db.from("profiles").select("*").order("created_at", { ascending: false }),
-      db.from("courses").select("*").order("created_at", { ascending: false }),
+      db
+        .from("courses")
+        .select("*, modules(*, lessons(*))")
+        .order("created_at", { ascending: false }),
       db
         .from("enrollments")
         .select("*")

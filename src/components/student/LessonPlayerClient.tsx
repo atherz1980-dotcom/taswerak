@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Lesson } from "@/types";
 import { useStudentDashboard } from "@/components/student/StudentStoreContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -194,6 +194,43 @@ function ActiveLessonWorkspace({
   const [selectedLessonId, setSelectedLessonId] =
     useState<string>(initialLessonId);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [watermarkSlot, setWatermarkSlot] = useState(0);
+  const [shieldActive, setShieldActive] = useState(false);
+
+  useEffect(() => {
+    const posTimer = window.setInterval(() => {
+      setWatermarkSlot((prev) => (prev + 1) % 4);
+    }, 4500);
+
+    const handleBlur = () => setShieldActive(true);
+    const handleFocus = () => setShieldActive(false);
+    const handleVisibility = () => setShieldActive(document.hidden);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (
+        e.key === "PrintScreen" ||
+        ((e.ctrlKey || e.metaKey) && (key === "s" || key === "p"))
+      ) {
+        e.preventDefault();
+        setShieldActive(true);
+        showToast("التنزيل وأخذ لقطات الشاشة معطّل لحماية حقوق المدرب.");
+        window.setTimeout(() => setShieldActive(false), 2500);
+      }
+    };
+
+    window.addEventListener("blur", handleBlur);
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.clearInterval(posTimer);
+      window.removeEventListener("blur", handleBlur);
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showToast]);
 
   const activeLesson =
     flatLessons.find((l) => l.id === selectedLessonId) ?? flatLessons[0];
@@ -377,33 +414,98 @@ function ActiveLessonWorkspace({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* مساحة المشغل والتفاصيل والملاحظات */}
           <div className="space-y-5 lg:col-span-8">
-            {/* إطار الفيديو */}
-            <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-[var(--shadow-elevated)]">
-              <div className="relative flex aspect-video w-full flex-col items-center justify-center p-6 text-center text-white">
-                <Image
-                  src={course.cover_image}
-                  alt={activeLesson.title}
-                  fill
-                  className="object-cover opacity-25"
-                />
-                <div className="relative z-10 flex flex-col items-center">
-                  <button
-                    type="button"
-                    onClick={() => setIsPlaying((prev) => !prev)}
-                    aria-label={isPlaying ? "إيقاف التشغيل" : "تشغيل الدرس"}
-                    className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-ink-primary shadow-xl transition-transform hover:scale-105"
-                  >
-                    <PlayIcon className="h-6 w-6" />
-                  </button>
-                  <span className="mt-4 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-md tabular-nums">
-                    {isPlaying ? "جاري التشغيل التجريبي..." : "جاهز للتشغيل"} •{" "}
-                    {activeLesson.duration_minutes} دقيقة
-                  </span>
-                  <h2 className="mt-2 max-w-lg text-base font-bold sm:text-lg">
-                    {activeLesson.title}
-                  </h2>
-                </div>
+            {/* إطار الفيديو المحمي */}
+            <div
+              onContextMenu={(e) => e.preventDefault()}
+              className="relative select-none overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-[var(--shadow-elevated)]"
+            >
+              <div
+                className={`relative aspect-video w-full transition-all duration-300 ${
+                  shieldActive ? "blur-xl opacity-20" : ""
+                }`}
+              >
+                {activeLesson.video_url ? (
+                  activeLesson.video_url.includes("youtube.com") ||
+                  activeLesson.video_url.includes("youtu.be") ||
+                  activeLesson.video_url.includes("vimeo.com") ? (
+                    <iframe
+                      src={activeLesson.video_url}
+                      title={activeLesson.title}
+                      className="h-full w-full border-0"
+                      allow="autoplay; fullscreen; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video
+                      key={activeLesson.id}
+                      src={activeLesson.video_url}
+                      controls
+                      controlsList="nodownload noplaybackrate"
+                      disablePictureInPicture
+                      playsInline
+                      draggable={false}
+                      onContextMenu={(e) => e.preventDefault()}
+                      className="h-full w-full bg-black object-contain"
+                    />
+                  )
+                ) : (
+                  <div className="relative flex h-full w-full flex-col items-center justify-center p-6 text-center text-white">
+                    <Image
+                      src={course.cover_image}
+                      alt={activeLesson.title}
+                      fill
+                      className="object-cover opacity-25"
+                    />
+                    <div className="relative z-10 flex flex-col items-center">
+                      <button
+                        type="button"
+                        onClick={() => setIsPlaying((prev) => !prev)}
+                        aria-label={isPlaying ? "إيقاف التشغيل" : "تشغيل الدرس"}
+                        className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-ink-primary shadow-xl transition-transform hover:scale-105"
+                      >
+                        <PlayIcon className="h-6 w-6" />
+                      </button>
+                      <span className="mt-4 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-md tabular-nums">
+                        {isPlaying
+                          ? "جاري التشغيل التجريبي..."
+                          : "جاهز للتشغيل"}{" "}
+                        • {activeLesson.duration_minutes} دقيقة
+                      </span>
+                      <h2 className="mt-2 max-w-lg text-base font-bold sm:text-lg">
+                        {activeLesson.title}
+                      </h2>
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {/* علامة مائية ديناميكية متحركة باسم وبريد الطالب */}
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute z-20 select-none rounded-lg bg-black/35 px-2.5 py-1 text-[10px] font-mono text-white/60 backdrop-blur-2xs transition-all duration-700 ${
+                  watermarkSlot === 0
+                    ? "top-4 start-4"
+                    : watermarkSlot === 1
+                      ? "top-4 end-4"
+                      : watermarkSlot === 2
+                        ? "bottom-14 start-4"
+                        : "bottom-14 end-4"
+                }`}
+              >
+                {enrollment.student_name} • {enrollment.student_email}
+              </div>
+
+              {shieldActive && (
+                <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/70 p-4 text-center text-white">
+                  <LockIcon className="h-8 w-8 text-amber-400" />
+                  <p className="mt-2 text-sm font-bold">
+                    تم إخفاء الفيديو مؤقتاً لحماية المحتوى
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-300">
+                    عُد إلى نافذة الدرس لاستئناف المشاهدة.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* شريط التحكم بالدرس */}

@@ -82,11 +82,18 @@ type AdminActionBody =
         maintenance_mode: boolean;
       };
     }
+  | { action: "record_creator_payout"; creatorId: string; amount: number; referenceNote?: string }
+  | { action: "admin_add_module"; courseId: string; title: string }
   | {
-      action: "record_creator_payout";
-      creatorId: string;
-      amount: number;
-      referenceNote?: string;
+      action: "admin_add_lesson";
+      courseId: string;
+      moduleId: string;
+      title: string;
+      durationMinutes: number;
+      videoUrl?: string;
+      isFreePreview?: boolean;
+      attachmentTitle?: string;
+      attachmentUrl?: string;
     };
 
 export async function POST(request: Request) {
@@ -429,6 +436,55 @@ export async function POST(request: Request) {
           status: "paid",
           reference_note: body.referenceNote?.trim() || "تحويل مستحقات من الإدارة",
           paid_at: new Date().toISOString(),
+        });
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "admin_add_module": {
+        const { count } = await db
+          .from("modules")
+          .select("id", { count: "exact", head: true })
+          .eq("course_id", body.courseId);
+
+        const { error } = await db.from("modules").insert({
+          course_id: body.courseId,
+          title: body.title.trim(),
+          sort_order: (count ?? 0) + 1,
+        });
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "admin_add_lesson": {
+        const { count } = await db
+          .from("lessons")
+          .select("id", { count: "exact", head: true })
+          .eq("module_id", body.moduleId);
+
+        const attachments =
+          body.attachmentTitle?.trim() && body.attachmentUrl?.trim()
+            ? [
+                {
+                  id: `att-${Date.now().toString(36)}`,
+                  title: body.attachmentTitle.trim(),
+                  file_type: "pdf",
+                  file_size: "ملف مرفق",
+                  url: body.attachmentUrl.trim(),
+                },
+              ]
+            : [];
+
+        const { error } = await db.from("lessons").insert({
+          module_id: body.moduleId,
+          course_id: body.courseId,
+          title: body.title.trim(),
+          description: "درس فيديو تطبيقي",
+          duration_minutes: Math.max(1, Number(body.durationMinutes) || 10),
+          is_free_preview: Boolean(body.isFreePreview),
+          video_url: body.videoUrl?.trim() || null,
+          attachments,
+          sort_order: (count ?? 0) + 1,
         });
         if (error) throw error;
         return NextResponse.json({ ok: true });
