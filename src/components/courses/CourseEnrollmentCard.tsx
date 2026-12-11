@@ -334,7 +334,7 @@ export function CourseEnrollmentCard({
               <strong className="font-mono text-emerald-700">Tabby</strong>
             </span>
             <span className="font-bold tabular-nums">
-              {formatPriceSAR(Number((pricing.total / 4).toFixed(2)))} / شهر
+              {formatPrice(Number((breakdown.total / 4).toFixed(2)))} / شهر
             </span>
           </div>
           <p className="mt-1 text-[10px] text-emerald-800">
