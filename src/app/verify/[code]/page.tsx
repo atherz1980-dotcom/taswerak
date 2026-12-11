@@ -7,7 +7,12 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { CheckCircleIcon, ShieldCheckIcon } from "@/components/ui/Icons";
 import { PrintCertificateButton } from "@/components/student/PrintCertificateButton";
 
-async function CertificateVerificationContent({ code }: { code: string }) {
+async function CertificateVerificationContent({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}) {
+  const { code } = await params;
   const supabase = getSupabaseServerClient();
   let cert: {
     certificate_code: string;
@@ -121,12 +126,11 @@ async function CertificateVerificationContent({ code }: { code: string }) {
   );
 }
 
-export default async function VerifyCertificatePage({
+export default function VerifyCertificatePage({
   params,
 }: {
   params: Promise<{ code: string }>;
 }) {
-  const { code } = await params;
   return (
     <div className="flex min-h-screen flex-col bg-bg-canvas">
       <Navbar />
@@ -138,7 +142,7 @@ export default async function VerifyCertificatePage({
             </div>
           }
         >
-          <CertificateVerificationContent code={code} />
+          <CertificateVerificationContent params={params} />
         </Suspense>
       </main>
       <Footer />
