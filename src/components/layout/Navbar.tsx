@@ -40,12 +40,14 @@ export function Navbar() {
         <div className="hidden md:flex items-center gap-2.5">
           <Link
             href="/dashboard/student"
+            prefetch={false}
             className="inline-flex h-10 items-center justify-center rounded-xl border border-border-subtle bg-bg-surface px-3.5 text-sm font-medium text-ink-primary transition-colors hover:bg-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary"
           >
             لوحة الطالب
           </Link>
           <Link
             href="/dashboard/creator"
+            prefetch={false}
             className="inline-flex h-10 items-center justify-center rounded-xl border border-border-subtle bg-bg-canvas px-3.5 text-sm font-medium text-ink-primary transition-colors hover:bg-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary"
           >
             لوحة المدرب

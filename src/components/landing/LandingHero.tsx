@@ -143,6 +143,7 @@ export function LandingHero() {
                 alt="استوديو تصوير احترافي"
                 fill
                 priority
+                sizes="(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 240px"
                 className="object-cover"
               />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3 text-white">
@@ -186,6 +187,7 @@ export function LandingHero() {
                 src="/images/course-lighting.svg"
                 alt="هندسة الإضاءة وتصوير البورتريه"
                 fill
+                sizes="(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 240px"
                 className="object-cover"
               />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3 text-white">
@@ -204,6 +206,7 @@ export function LandingHero() {
                 src="/images/portfolio-1.svg"
                 alt="صناعة الأفلام وتلوين الفيديو"
                 fill
+                sizes="(max-width: 640px) 94vw, (max-width: 1024px) 32vw, 240px"
                 className="object-cover"
               />
               <div className="absolute top-3 start-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] sm:text-[11px] font-bold text-ink-primary backdrop-blur">
@@ -233,6 +236,7 @@ export function LandingHero() {
                 src="/images/banner-tariq.svg"
                 alt="حزم Presets وLUTs"
                 fill
+                sizes="240px"
                 className="object-cover"
               />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3.5 text-white">
@@ -261,6 +265,7 @@ export function LandingHero() {
                 src="/images/portfolio-4.svg"
                 alt="التصوير التجاري"
                 fill
+                sizes="240px"
                 className="object-cover"
               />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3.5 text-white">

@@ -200,6 +200,7 @@ export function LandingSlider({
                     src={prevSlide.image}
                     alt={prevSlide.title}
                     fill
+                    sizes="180px"
                     className="object-cover"
                   />
                 </div>
@@ -232,6 +233,7 @@ export function LandingSlider({
                   src={activeSlide.image}
                   alt={activeSlide.title}
                   fill
+                  sizes="(max-width: 768px) 94vw, 440px"
                   className="object-cover"
                 />
                 <span className="absolute top-3 start-3 rounded-full bg-black/70 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
@@ -288,6 +290,7 @@ export function LandingSlider({
                     src={nextSlide.image}
                     alt={nextSlide.title}
                     fill
+                    sizes="180px"
                     className="object-cover"
                   />
                 </div>

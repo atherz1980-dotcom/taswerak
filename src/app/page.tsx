@@ -138,9 +138,26 @@ async function HomeFooterWithSettings() {
   return <Footer settings={settings} />;
 }
 
+import { getAppUrl } from "@/lib/supabase/config";
+
 export default function HomePage() {
+  const appUrl = getAppUrl();
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "EducationalOrganization",
+    name: "منصة تصويرك | Taswerak",
+    url: appUrl,
+    description:
+      "منصة عربية متخصصة لبيع وشراء الدورات المسجلة، الورش المباشرة والحضورية، الجلسات الفردية، وحزم Presets وLUTs في التصوير والفيديو.",
+    inLanguage: "ar",
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-bg-canvas">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <Navbar />
 
       <main className="flex-1">
