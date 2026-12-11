@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Lesson } from "@/types";
 import { useStudentDashboard } from "@/components/student/StudentStoreContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { LessonAssignmentAndQuiz } from "@/components/student/LessonAssignmentAndQuiz";
 import {
   formatArabicDate,
   getEnrollmentStatusMeta,
@@ -584,6 +585,11 @@ function ActiveLessonWorkspace({
                 </button>
               </div>
             </div>
+
+            <LessonAssignmentAndQuiz
+              courseId={course.id}
+              lessonId={activeLesson.id}
+            />
 
             {/* التنقل بين الدروس */}
             <div className="flex items-center justify-between gap-3">

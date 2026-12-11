@@ -36,6 +36,7 @@ function CreatorProfileForm({
   const [phone, setPhone] = useState(initial.phone ?? "");
   const [email, setEmail] = useState("");
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
+  const [metaPixelId, setMetaPixelId] = useState(initial.meta_pixel_id ?? "");
   const [bio, setBio] = useState(initial.bio);
   const [instagram, setInstagram] = useState(
     initial.social_links.instagram ?? ""
@@ -69,6 +70,7 @@ function CreatorProfileForm({
       specialty_label: CATEGORY_LABELS[specialty],
       city: city.trim(),
       phone: phone.trim() || undefined,
+      meta_pixel_id: metaPixelId.trim() || undefined,
       bio: bio.trim(),
       social_links: {
         instagram: instagram.trim() || undefined,
@@ -248,6 +250,24 @@ function CreatorProfileForm({
             {emailNotice && (
               <p className="mt-1 text-[11px] text-indigo-700">{emailNotice}</p>
             )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-pixel"
+              className="block text-sm font-medium text-ink-primary"
+            >
+              معرّف Meta Pixel (اختياري)
+            </label>
+            <input
+              id="prof-pixel"
+              type="text"
+              dir="ltr"
+              value={metaPixelId}
+              onChange={(e) => setMetaPixelId(e.target.value)}
+              placeholder="123456789012345"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3.5 font-mono text-xs"
+            />
           </div>
 
           <div className="sm:col-span-2">

@@ -61,6 +61,9 @@ export async function GET() {
         studentSubscriptions: MOCK_STUDENT_SUBSCRIPTIONS,
         platformSettings: DEFAULT_PLATFORM_SETTINGS,
         creatorPayouts: [],
+        affiliateLinks: [],
+        affiliateReferrals: [],
+        courseBundles: [],
         stripeServerConfigured: isStripeConfigured(),
       });
     }
@@ -91,6 +94,9 @@ export async function GET() {
       subsRes,
       settingsRes,
       payoutsRes,
+      affLinksRes,
+      affRefsRes,
+      bundlesRes,
     ] = await Promise.all([
       db.from("profiles").select("*").order("created_at", { ascending: false }),
       db
@@ -116,6 +122,18 @@ export async function GET() {
         .from("creator_payouts")
         .select("*")
         .order("paid_at", { ascending: false }),
+      db
+        .from("affiliate_links")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      db
+        .from("affiliate_referrals")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      db
+        .from("course_bundles")
+        .select("*")
+        .order("created_at", { ascending: false }),
     ]);
 
     return NextResponse.json({
@@ -131,6 +149,9 @@ export async function GET() {
       studentSubscriptions: subsRes.data ?? [],
       platformSettings: settingsRes.data ?? DEFAULT_PLATFORM_SETTINGS,
       creatorPayouts: payoutsRes.data ?? [],
+      affiliateLinks: affLinksRes.data ?? [],
+      affiliateReferrals: affRefsRes.data ?? [],
+      courseBundles: bundlesRes.data ?? [],
       stripeServerConfigured: isStripeConfigured(),
     });
   } catch (err) {

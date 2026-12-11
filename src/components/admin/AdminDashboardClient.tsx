@@ -133,6 +133,23 @@ interface AdminOverviewResponse {
   studentSubscriptions: AdminSubscription[];
   platformSettings?: PlatformSettings;
   creatorPayouts?: CreatorPayout[];
+  affiliateLinks?: {
+    id: string;
+    user_id: string;
+    code: string;
+    commission_rate: number;
+    conversions_count: number;
+    total_earned: number;
+    is_active: boolean;
+  }[];
+  affiliateReferrals?: {
+    id: string;
+    affiliate_id: string;
+    buyer_name: string;
+    order_amount: number;
+    commission_amount: number;
+    status: "pending" | "approved" | "paid";
+  }[];
   stripeServerConfigured?: boolean;
 }
 
@@ -164,6 +181,12 @@ export function AdminDashboardClient() {
   const [coupons, setCoupons] = useState<AdminCoupon[]>([]);
   const [subscriptions, setSubscriptions] = useState<AdminSubscription[]>([]);
   const [payouts, setPayouts] = useState<CreatorPayout[]>([]);
+  const [affiliateLinks, setAffiliateLinks] = useState<
+    NonNullable<AdminOverviewResponse["affiliateLinks"]>
+  >([]);
+  const [affiliateReferrals, setAffiliateReferrals] = useState<
+    NonNullable<AdminOverviewResponse["affiliateReferrals"]>
+  >([]);
   const [stripeServerConfigured, setStripeServerConfigured] = useState(false);
   const [settingsForm, setSettingsForm] = useState<PlatformSettings>({
     id: 1,
@@ -245,6 +268,8 @@ export function AdminDashboardClient() {
       setCoupons(data.coupons ?? []);
       setSubscriptions(data.studentSubscriptions ?? []);
       setPayouts(data.creatorPayouts ?? []);
+      setAffiliateLinks(data.affiliateLinks ?? []);
+      setAffiliateReferrals(data.affiliateReferrals ?? []);
       setStripeServerConfigured(Boolean(data.stripeServerConfigured));
       if (data.platformSettings) {
         setSettingsForm(data.platformSettings);
@@ -1884,6 +1909,94 @@ export function AdminDashboardClient() {
                     تسجيل التحويل
                   </button>
                 </form>
+              </section>
+
+              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
+                <h3 className="text-sm font-bold text-ink-primary">
+                  إدارة المسوّقين بالعمولة ({affiliateLinks.length})
+                </h3>
+                {affiliateLinks.length === 0 ? (
+                  <p className="text-xs text-ink-muted">لا يوجد مسوّقون بالعمولة بعد.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {affiliateLinks.map((aff) => (
+                      <div
+                        key={aff.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle p-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-semibold">
+                            {profileMap.get(aff.user_id)?.full_name ?? aff.user_id} •{" "}
+                            <span className="font-mono text-indigo-600">{aff.code}</span>
+                          </p>
+                          <p className="text-ink-muted">
+                            {aff.conversions_count} إحالة • إجمالي العمولات:{" "}
+                            {formatPriceSAR(Number(aff.total_earned ?? 0))}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void runAction(
+                              {
+                                action: "toggle_affiliate_link",
+                                linkId: aff.id,
+                                isActive: !aff.is_active,
+                              },
+                              aff.is_active ? "تم تعطيل كود الإحالة." : "تم تفعيل كود الإحالة.",
+                              aff.id
+                            )
+                          }
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                            aff.is_active
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-bg-subtle text-ink-muted"
+                          }`}
+                        >
+                          {aff.is_active ? "فعّال" : "معطّل"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {affiliateReferrals.length > 0 && (
+                  <div className="pt-3 border-t border-border-subtle space-y-2">
+                    <p className="text-xs font-bold text-ink-primary">
+                      عمولات الإحالات ({affiliateReferrals.length})
+                    </p>
+                    {affiliateReferrals.map((refItem) => (
+                      <div
+                        key={refItem.id}
+                        className="flex items-center justify-between rounded-xl border border-border-subtle bg-bg-canvas p-3 text-xs"
+                      >
+                        <span>
+                          {refItem.buyer_name} • عمولة{" "}
+                          <strong>{formatPriceSAR(refItem.commission_amount)}</strong>
+                        </span>
+                        <select
+                          value={refItem.status}
+                          onChange={(e) =>
+                            void runAction(
+                              {
+                                action: "set_referral_status",
+                                referralId: refItem.id,
+                                status: e.target.value,
+                              },
+                              "تم تحديث حالة عمولة الإحالة.",
+                              refItem.id
+                            )
+                          }
+                          className="rounded-lg border border-border-subtle bg-bg-surface px-2 py-1 text-xs"
+                        >
+                          <option value="pending">معلّقة</option>
+                          <option value="approved">معتمدة</option>
+                          <option value="paid">مدفوعة</option>
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </section>
             </div>
           )}

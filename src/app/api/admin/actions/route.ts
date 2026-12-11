@@ -94,6 +94,12 @@ type AdminActionBody =
       isFreePreview?: boolean;
       attachmentTitle?: string;
       attachmentUrl?: string;
+    }
+  | { action: "toggle_affiliate_link"; linkId: string; isActive: boolean }
+  | {
+      action: "set_referral_status";
+      referralId: string;
+      status: "pending" | "approved" | "paid";
     };
 
 export async function POST(request: Request) {
@@ -486,6 +492,24 @@ export async function POST(request: Request) {
           attachments,
           sort_order: (count ?? 0) + 1,
         });
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "toggle_affiliate_link": {
+        const { error } = await db
+          .from("affiliate_links")
+          .update({ is_active: body.isActive })
+          .eq("id", body.linkId);
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "set_referral_status": {
+        const { error } = await db
+          .from("affiliate_referrals")
+          .update({ status: body.status })
+          .eq("id", body.referralId);
         if (error) throw error;
         return NextResponse.json({ ok: true });
       }

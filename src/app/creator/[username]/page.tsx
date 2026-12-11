@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { CreatorStorefront } from "@/components/creators/CreatorStorefront";
+import { MetaPixelScript } from "@/components/analytics/MetaPixelScript";
 import { MOCK_INSTRUCTORS } from "@/data/mockData";
 import {
   fetchCoursesByCreatorId,
@@ -47,6 +48,7 @@ async function CreatorStorefrontContent({ username }: { username: string }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-bg-canvas">
+      <MetaPixelScript pixelId={instructor.meta_pixel_id} />
       <Navbar />
       <main className="flex-1">
         <CreatorStorefront

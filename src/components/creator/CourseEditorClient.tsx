@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { Category, Course, CourseStatus, Lesson, ProductType } from "@/types";
 import { useCreatorDashboard } from "@/components/creator/CreatorStoreContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { StorageUploadButton } from "@/components/ui/StorageUploadButton";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import {
   CATEGORY_LABELS,
@@ -1047,12 +1048,20 @@ function CourseEditorInner({
           </div>
 
           <div>
-            <label
-              htmlFor="lesson-video-url"
-              className="block text-sm font-medium text-ink-primary"
-            >
-              رابط الفيديو (MP4 / YouTube / Vimeo)
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="lesson-video-url"
+                className="block text-sm font-medium text-ink-primary"
+              >
+                رابط الفيديو (MP4 / YouTube / Vimeo)
+              </label>
+              <StorageUploadButton
+                bucket="lesson-videos"
+                accept="video/*"
+                label="رفع فيديو مباشر"
+                onUploaded={(url) => setLessonVideoUrl(url)}
+              />
+            </div>
             <input
               id="lesson-video-url"
               type="url"
@@ -1065,9 +1074,22 @@ function CourseEditorInner({
           </div>
 
           <div className="rounded-xl border border-border-subtle bg-bg-canvas p-3.5 space-y-3">
-            <p className="text-xs font-semibold text-ink-primary">
-              مرفق للدرس (اختياري)
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-ink-primary">
+                مرفق للدرس (اختياري)
+              </p>
+              <StorageUploadButton
+                bucket="digital-products"
+                accept=".pdf,.zip,.cube,.xmp,.lrtemplate,image/*"
+                label="رفع مرفق مباشر"
+                onUploaded={(url, fileName) => {
+                  setLessonAttachmentUrl(url);
+                  if (!lessonAttachmentTitle.trim()) {
+                    setLessonAttachmentTitle(fileName);
+                  }
+                }}
+              />
+            </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <input
                 type="text"

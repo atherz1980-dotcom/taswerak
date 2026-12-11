@@ -5,6 +5,11 @@ import { useState, useSyncExternalStore } from "react";
 import type { Coupon, Course, Enrollment, Instructor, Invoice } from "@/types";
 import { calculatePricingBreakdown, formatPrice } from "@/lib/format";
 import {
+  CURRENCY_RATES,
+  formatConvertedPrice,
+  type SupportedCurrency,
+} from "@/lib/currency";
+import {
   commitSharedState,
   getSharedClientSnapshot,
   getSharedServerSnapshot,
@@ -40,6 +45,7 @@ export function CourseEnrollmentCard({
     sharedState.students.find((s) => s.id === sharedState.activeStudentId) ??
     sharedState.students[0];
 
+  const [currency, setCurrency] = useState<SupportedCurrency>("SAR");
   const existingEnrollment = sharedState.enrollments.find(
     (e) =>
       e.student_id === activeStudent.id &&
@@ -243,6 +249,29 @@ export function CourseEnrollmentCard({
             <span>الإجمالي المستحق</span>
             <span>{formatPrice(breakdown.total)}</span>
           </div>
+          <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-ink-muted">
+            <label htmlFor="display-currency">عرض السعر بعملة بلدك:</label>
+            <select
+              id="display-currency"
+              value={currency}
+              onChange={(e) =>
+                setCurrency(e.target.value as SupportedCurrency)
+              }
+              className="rounded-lg border border-border-subtle bg-bg-surface px-2 py-0.5 text-[11px] text-ink-primary"
+            >
+              {Object.entries(CURRENCY_RATES).map(([code, meta]) => (
+                <option key={code} value={code}>
+                  {meta.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {currency !== "SAR" && (
+            <div className="flex items-center justify-between text-[11px] font-semibold text-indigo-700">
+              <span>السعر التقريبي بعملتك</span>
+              <span>≈ {formatConvertedPrice(breakdown.total, currency)}</span>
+            </div>
+          )}
         </div>
       )}
 
