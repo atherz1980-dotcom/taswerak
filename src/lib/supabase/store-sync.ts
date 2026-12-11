@@ -58,6 +58,7 @@ function mapDbCourse(row: Record<string, unknown>): Course {
         course_id: String(mod.course_id ?? courseId),
         title: String(mod.title ?? ""),
         sort_order: Number(mod.sort_order ?? mIdx + 1),
+        drip_days: Number(mod.drip_days ?? 0),
         lessons,
       };
     });
@@ -358,6 +359,7 @@ export async function syncModuleUpsert(mod: CourseModule): Promise<void> {
     course_id: mod.course_id,
     title: mod.title,
     sort_order: mod.sort_order,
+    drip_days: Number(mod.drip_days ?? 0),
   });
 }
 

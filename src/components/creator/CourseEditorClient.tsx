@@ -8,6 +8,8 @@ import type { Category, Course, CourseStatus, Lesson, ProductType } from "@/type
 import { useCreatorDashboard } from "@/components/creator/CreatorStoreContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { StorageUploadButton } from "@/components/ui/StorageUploadButton";
+import { CreatorQuizAndAssignmentsPanel } from "@/components/creator/CreatorQuizAndAssignmentsPanel";
+import { syncModuleUpsert } from "@/lib/supabase/store-sync";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import {
   CATEGORY_LABELS,
@@ -27,7 +29,7 @@ import {
   TrashIcon,
 } from "@/components/ui/Icons";
 
-type EditorTab = "info" | "curriculum" | "pricing";
+type EditorTab = "info" | "curriculum" | "quizzes" | "pricing";
 
 export function CourseEditorClient({ courseId }: { courseId: string }) {
   const router = useRouter();
@@ -386,6 +388,7 @@ function CourseEditorInner({
           [
             { id: "info", label: "المعلومات الأساسية" },
             { id: "curriculum", label: "المنهج والوحدات والدروس" },
+            { id: "quizzes", label: "الاختبار والواجبات" },
             { id: "pricing", label: "التسعير والحالة والأرشفة" },
           ] as const
         ).map((tab) => {
@@ -705,7 +708,28 @@ function CourseEditorInner({
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="flex items-center gap-1.5 text-[11px] text-ink-secondary">
+                        <span>يُفتح بعد</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={365}
+                          value={mod.drip_days ?? 0}
+                          onChange={(e) => {
+                            const days = Math.max(0, Number(e.target.value) || 0);
+                            const nextMod = { ...mod, drip_days: days };
+                            onUpdateCourse(course.id, {
+                              modules: course.modules.map((m) =>
+                                m.id === mod.id ? nextMod : m
+                              ),
+                            });
+                            void syncModuleUpsert(nextMod);
+                          }}
+                          className="h-8 w-14 rounded-lg border border-border-subtle bg-bg-surface px-2 text-center text-xs tabular-nums"
+                        />
+                        <span>يوم</span>
+                      </label>
                       <button
                         type="button"
                         onClick={() => openAddLessonModal(mod.id)}
@@ -838,7 +862,12 @@ function CourseEditorInner({
         </div>
       )}
 
-      {/* التبويب 3: التسعير والحالة والأرشفة */}
+      {/* التبويب 3: الاختبار القصير ومراجعة الواجبات */}
+      {activeTab === "quizzes" && (
+        <CreatorQuizAndAssignmentsPanel courseId={course.id} />
+      )}
+
+      {/* التبويب 4: التسعير والحالة والأرشفة */}
       {activeTab === "pricing" && (
         <div className="space-y-6">
           <form

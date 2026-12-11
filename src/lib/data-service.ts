@@ -44,6 +44,7 @@ function mapCourseRow(row: RawCourse): Course {
             course_id: mod.course_id ?? courseId,
             title: mod.title ?? "",
             sort_order: mod.sort_order ?? mIdx + 1,
+            drip_days: Number(mod.drip_days ?? 0),
             lessons: Array.isArray(mod.lessons)
               ? [...mod.lessons]
                   .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))

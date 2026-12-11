@@ -3,11 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson } from "@/types";
 import { useStudentDashboard } from "@/components/student/StudentStoreContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { LessonAssignmentAndQuiz } from "@/components/student/LessonAssignmentAndQuiz";
+import { LessonCommentsSection } from "@/components/student/LessonCommentsSection";
 import {
   formatArabicDate,
   getEnrollmentStatusMeta,
@@ -185,13 +186,49 @@ function ActiveLessonWorkspace({
     [course.modules]
   );
 
-  // نبدأ بأول درس غير مكتمل أو أول درس
+  // نبدأ بآخر درس تمت مشاهدته (Resume Playback) أو أول درس غير مكتمل
   const initialLessonId = useMemo(() => {
+    if (
+      enrollment.last_lesson_id &&
+      flatLessons.some((l) => l.id === enrollment.last_lesson_id)
+    ) {
+      return enrollment.last_lesson_id;
+    }
     const firstIncomplete = flatLessons.find(
       (l) => !enrollment.completed_lesson_ids.includes(l.id)
     );
     return firstIncomplete?.id ?? flatLessons[0]?.id ?? "";
-  }, [flatLessons, enrollment.completed_lesson_ids]);
+  }, [
+    flatLessons,
+    enrollment.completed_lesson_ids,
+    enrollment.last_lesson_id,
+  ]);
+
+  const [daysSinceEnrollment] = useState<number>(() => {
+    const enrolledTime = new Date(enrollment.enrolled_at).getTime();
+    if (!Number.isFinite(enrolledTime)) return 9999;
+    return Math.max(
+      0,
+      Math.floor((Date.now() - enrolledTime) / (1000 * 60 * 60 * 24))
+    );
+  });
+
+  const lastSavedSecRef = useRef<number>(0);
+
+  function saveResumePosition(lessonId: string, seconds: number) {
+    const rounded = Math.max(0, Math.round(seconds));
+    if (Math.abs(rounded - lastSavedSecRef.current) < 5 && rounded > 0) return;
+    lastSavedSecRef.current = rounded;
+    void fetch("/api/enrollments/resume", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        courseId: course.id,
+        lessonId,
+        positionSeconds: rounded,
+      }),
+    }).catch(() => {});
+  }
 
   const router = useRouter();
   const [selectedLessonId, setSelectedLessonId] =
@@ -490,6 +527,27 @@ function ActiveLessonWorkspace({
                       playsInline
                       draggable={false}
                       onContextMenu={(e) => e.preventDefault()}
+                      onLoadedMetadata={(e) => {
+                        if (
+                          activeLesson.id === enrollment.last_lesson_id &&
+                          (enrollment.last_position_seconds ?? 0) > 3
+                        ) {
+                          e.currentTarget.currentTime =
+                            enrollment.last_position_seconds ?? 0;
+                        }
+                      }}
+                      onTimeUpdate={(e) =>
+                        saveResumePosition(
+                          activeLesson.id,
+                          e.currentTarget.currentTime
+                        )
+                      }
+                      onPause={(e) =>
+                        saveResumePosition(
+                          activeLesson.id,
+                          e.currentTarget.currentTime
+                        )
+                      }
                       className="h-full w-full bg-black object-contain"
                     />
                   )
@@ -667,6 +725,12 @@ function ActiveLessonWorkspace({
               initialNote={getLessonNote(activeLesson.id)}
               onSave={(text) => saveLessonNote(activeLesson.id, text)}
             />
+
+            {/* الأسئلة والنقاشات تحت الدرس */}
+            <LessonCommentsSection
+              courseId={course.id}
+              lessonId={activeLesson.id}
+            />
           </div>
 
           {/* قائمة المنهج الجانبية */}
@@ -681,11 +745,23 @@ function ActiveLessonWorkspace({
             </div>
 
             <div className="mt-3 max-h-[65vh] space-y-4 overflow-y-auto pe-1">
-              {course.modules.map((mod) => (
+              {course.modules.map((mod) => {
+                const dripDays = Number(mod.drip_days ?? 0);
+                const isModuleLocked = dripDays > daysSinceEnrollment;
+                const daysLeft = Math.max(0, dripDays - daysSinceEnrollment);
+
+                return (
                 <div key={mod.id}>
-                  <p className="px-2 text-xs font-bold text-ink-secondary">
-                    {mod.title}
-                  </p>
+                  <div className="flex items-center justify-between px-2">
+                    <p className="text-xs font-bold text-ink-secondary">
+                      {mod.title}
+                    </p>
+                    {isModuleLocked && (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                        يُفتح بعد {daysLeft} يوم
+                      </span>
+                    )}
+                  </div>
                   <div className="mt-1.5 space-y-1">
                     {mod.lessons.map((les) => {
                       const isCurrent = les.id === activeLesson.id;
@@ -697,13 +773,21 @@ function ActiveLessonWorkspace({
                           key={les.id}
                           type="button"
                           onClick={() => {
+                            if (isModuleLocked) {
+                              showToast(
+                                `هذه الوحدة تُفتح تلقائياً بعد ${daysLeft} يوم من تاريخ تسجيلك.`
+                              );
+                              return;
+                            }
                             setSelectedLessonId(les.id);
                             setIsPlaying(false);
                           }}
                           className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-start transition-colors ${
-                            isCurrent
-                              ? "bg-ink-primary text-white"
-                              : "hover:bg-bg-subtle text-ink-primary"
+                            isModuleLocked
+                              ? "opacity-55 cursor-not-allowed bg-bg-canvas text-ink-muted"
+                              : isCurrent
+                                ? "bg-ink-primary text-white"
+                                : "hover:bg-bg-subtle text-ink-primary"
                           }`}
                         >
                           <span
@@ -738,7 +822,8 @@ function ActiveLessonWorkspace({
                     })}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </aside>
         </div>

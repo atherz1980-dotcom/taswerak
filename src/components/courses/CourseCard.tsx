@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Course, Instructor, ProductType } from "@/types";
+import { WishlistButton } from "@/components/courses/WishlistButton";
 import {
   formatPrice,
   getCategoryLabel,
@@ -56,11 +57,14 @@ export function CourseCard({
             {getProductTypeLabel(course.product_type)}
           </span>
 
-          {course.price === 0 && (
-            <span className="inline-flex items-center rounded-full bg-emerald-500/90 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md">
-              مجاني
-            </span>
-          )}
+          <div className="flex items-center gap-1.5">
+            {course.price === 0 && (
+              <span className="inline-flex items-center rounded-full bg-emerald-500/90 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md">
+                مجاني
+              </span>
+            )}
+            <WishlistButton courseId={course.id} />
+          </div>
         </div>
       </Link>
 

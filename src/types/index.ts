@@ -83,6 +83,7 @@ export interface CourseModule {
   course_id: string;
   title: string;
   sort_order: number;
+  drip_days?: number;
   lessons: Lesson[];
 }
 
@@ -218,6 +219,8 @@ export interface Enrollment {
   paid_amount: number;
   progress_percent: number;
   completed_lesson_ids: string[];
+  last_lesson_id?: string;
+  last_position_seconds?: number;
   enrolled_at: string;
 }
 
