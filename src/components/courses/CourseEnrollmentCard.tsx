@@ -18,6 +18,10 @@ import {
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { InvoiceModal } from "@/components/ui/InvoiceModal";
 import {
+  CourseGiftModalButton,
+  FlashSaleCountdown,
+} from "@/components/courses/CourseGiftAndCountdown";
+import {
   CheckCircleIcon,
   CheckIcon,
   CreditCardIcon,
@@ -46,6 +50,9 @@ export function CourseEnrollmentCard({
     sharedState.students[0];
 
   const [currency, setCurrency] = useState<SupportedCurrency>("SAR");
+  const [saleEndsAt] = useState<string>(() =>
+    new Date(Date.now() + 48 * 3600 * 1000).toISOString()
+  );
   const existingEnrollment = sharedState.enrollments.find(
     (e) =>
       e.student_id === activeStudent.id &&
@@ -408,6 +415,21 @@ export function CourseEnrollmentCard({
         <ShieldCheckIcon className="h-4 w-4 text-emerald-600" />
         <span>فاتورة ضريبية فورية عبر Stripe وبوابة الطالب</span>
       </p>
+
+      {course.compare_at_price && course.compare_at_price > course.price && (
+        <div className="mt-3">
+          <FlashSaleCountdown endsAt={saleEndsAt} />
+        </div>
+      )}
+
+      {!existingEnrollment && course.price > 0 && (
+        <div className="mt-3">
+          <CourseGiftModalButton
+            courseId={course.id}
+            courseTitle={course.title}
+          />
+        </div>
+      )}
 
       {/* ما يتضمنه العرض */}
       {course.includes.length > 0 && (

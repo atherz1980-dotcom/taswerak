@@ -10,6 +10,8 @@ import { CurriculumAccordion } from "@/components/courses/CurriculumAccordion";
 import { BeforeAfterSlider } from "@/components/courses/BeforeAfterSlider";
 import { ShareProductBar } from "@/components/courses/ShareProductBar";
 import { CourseReviewsSection } from "@/components/courses/CourseReviewsSection";
+import { StudentShowcaseSection } from "@/components/courses/StudentShowcaseSection";
+import { GoogleCalendarButton } from "@/components/courses/GoogleCalendarButton";
 import { CreatorMembershipCard } from "@/components/subscriptions/CreatorMembershipCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getPublishedCourses } from "@/data/mockData";
@@ -395,6 +397,8 @@ async function CourseDetailContent({ slug }: { slug: string }) {
                 </section>
               )}
 
+              <StudentShowcaseSection courseId={course.id} />
+
               <div className="mt-8">
                 <CourseReviewsSection
                   courseId={course.id}
@@ -406,6 +410,14 @@ async function CourseDetailContent({ slug }: { slug: string }) {
             {/* العمود الجانبي: بطاقة التسجيل والشراء + خيار العضوية الشاملة */}
             <div className="space-y-5 lg:col-span-4">
               <CourseEnrollmentCard course={course} instructor={instructor} />
+              {isWorkshopOrSession && (
+                <GoogleCalendarButton
+                  title={course.title}
+                  description={course.subtitle}
+                  startDateIso={course.workshop_date}
+                  location={course.workshop_location}
+                />
+              )}
               {instructor && (
                 <CreatorMembershipCard
                   instructor={instructor}

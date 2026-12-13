@@ -9,6 +9,7 @@ import { useCreatorDashboard } from "@/components/creator/CreatorStoreContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { StorageUploadButton } from "@/components/ui/StorageUploadButton";
 import { CreatorQuizAndAssignmentsPanel } from "@/components/creator/CreatorQuizAndAssignmentsPanel";
+import { CreatorGrowthToolsPanel } from "@/components/creator/CreatorGrowthToolsPanel";
 import { syncModuleUpsert } from "@/lib/supabase/store-sync";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import {
@@ -29,7 +30,7 @@ import {
   TrashIcon,
 } from "@/components/ui/Icons";
 
-type EditorTab = "info" | "curriculum" | "quizzes" | "pricing";
+type EditorTab = "info" | "curriculum" | "quizzes" | "growth" | "pricing";
 
 export function CourseEditorClient({ courseId }: { courseId: string }) {
   const router = useRouter();
@@ -70,10 +71,15 @@ export function CourseEditorClient({ courseId }: { courseId: string }) {
     );
   }
 
+  const enrolledCount = state.enrollments.filter(
+    (e) => e.course_id === course.id && e.status === "active"
+  ).length;
+
   return (
     <CourseEditorInner
       key={course.id}
       course={course}
+      enrolledCount={enrolledCount}
       activeCreatorVatEnabled={activeCreator.vat_enabled}
       activeCreatorVatRate={activeCreator.vat_rate}
       activeTab={activeTab}
@@ -98,6 +104,7 @@ export function CourseEditorClient({ courseId }: { courseId: string }) {
 
 interface InnerProps {
   course: Course;
+  enrolledCount: number;
   activeCreatorVatEnabled: boolean;
   activeCreatorVatRate: number;
   activeTab: EditorTab;
@@ -131,6 +138,7 @@ interface InnerProps {
 
 function CourseEditorInner({
   course,
+  enrolledCount,
   activeCreatorVatEnabled,
   activeCreatorVatRate,
   activeTab,
@@ -389,6 +397,7 @@ function CourseEditorInner({
             { id: "info", label: "المعلومات الأساسية" },
             { id: "curriculum", label: "المنهج والوحدات والدروس" },
             { id: "quizzes", label: "الاختبار والواجبات" },
+            { id: "growth", label: "النمو والإعلانات والفريق" },
             { id: "pricing", label: "التسعير والحالة والأرشفة" },
           ] as const
         ).map((tab) => {
@@ -998,6 +1007,18 @@ function CourseEditorInner({
             </div>
           </section>
         </div>
+      )}
+
+      {/* التبويب 5: النمو والإعلانات والفريق */}
+      {activeTab === "growth" && (
+        <CreatorGrowthToolsPanel
+          courseId={course.id}
+          enrolledCount={enrolledCount}
+          lessonsCount={course.modules.reduce(
+            (sum, m) => sum + m.lessons.length,
+            0
+          )}
+        />
       )}
 
       {/* نافذة إضافة / تعديل درس */}

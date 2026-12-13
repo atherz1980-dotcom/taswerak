@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useStudentDashboard } from "@/components/student/StudentStoreContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { GamificationWidget } from "@/components/student/GamificationWidget";
 import {
   formatArabicDate,
   formatPrice,
@@ -78,6 +79,9 @@ export default function StudentOverviewPage() {
           </Link>
         </div>
       </div>
+
+      {/* نقاط وإنجازات الطالب */}
+      <GamificationWidget />
 
       {/* بطاقات المؤشرات */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

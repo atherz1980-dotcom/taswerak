@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { CloseIcon, MenuIcon } from "@/components/ui/Icons";
+import { NotificationBell } from "@/components/ui/NotificationBell";
 
 const NAV_LINKS = [
   { href: "/#explore", label: "استكشف الدورات" },
@@ -38,6 +39,7 @@ export function Navbar() {
         </div>
 
         <div className="hidden md:flex items-center gap-2.5">
+          <NotificationBell />
           <Link
             href="/dashboard/student"
             prefetch={false}

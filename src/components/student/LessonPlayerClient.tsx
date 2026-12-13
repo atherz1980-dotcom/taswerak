@@ -9,6 +9,8 @@ import { useStudentDashboard } from "@/components/student/StudentStoreContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { LessonAssignmentAndQuiz } from "@/components/student/LessonAssignmentAndQuiz";
 import { LessonCommentsSection } from "@/components/student/LessonCommentsSection";
+import { TimestampNotesPanel } from "@/components/student/TimestampNotesPanel";
+import { awardGamificationPoints } from "@/components/student/GamificationWidget";
 import {
   formatArabicDate,
   getEnrollmentStatusMeta,
@@ -214,6 +216,7 @@ function ActiveLessonWorkspace({
   });
 
   const lastSavedSecRef = useRef<number>(0);
+  const videoElRef = useRef<HTMLVideoElement | null>(null);
 
   function saveResumePosition(lessonId: string, seconds: number) {
     const rounded = Math.max(0, Math.round(seconds));
@@ -519,6 +522,7 @@ function ActiveLessonWorkspace({
                     />
                   ) : (
                     <video
+                      ref={videoElRef}
                       key={activeLesson.id}
                       src={activeLesson.video_url}
                       controls
@@ -625,9 +629,15 @@ function ActiveLessonWorkspace({
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() =>
-                    toggleLessonCompleted(courseId, activeLesson.id)
-                  }
+                  onClick={() => {
+                    const wasDone = enrollment.completed_lesson_ids.includes(
+                      activeLesson.id
+                    );
+                    toggleLessonCompleted(courseId, activeLesson.id);
+                    if (!wasDone) {
+                      awardGamificationPoints(15, "first_lesson");
+                    }
+                  }}
                   className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition-colors ${
                     enrollment.completed_lesson_ids.includes(activeLesson.id)
                       ? "bg-emerald-700 text-white hover:bg-emerald-800"
@@ -647,6 +657,22 @@ function ActiveLessonWorkspace({
             <LessonAssignmentAndQuiz
               courseId={course.id}
               lessonId={activeLesson.id}
+            />
+
+            <TimestampNotesPanel
+              courseId={course.id}
+              lessonId={activeLesson.id}
+              getCurrentTime={() =>
+                videoElRef.current?.currentTime ?? lastSavedSecRef.current
+              }
+              onSeekTo={(seconds) => {
+                if (videoElRef.current) {
+                  videoElRef.current.currentTime = seconds;
+                  videoElRef.current.play().catch(() => {});
+                } else {
+                  showToast(`تم الانتقال إلى التوقيت ${seconds} ثانية.`);
+                }
+              }}
             />
 
             {/* التنقل بين الدروس */}
