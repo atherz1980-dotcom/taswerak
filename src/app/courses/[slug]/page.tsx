@@ -153,7 +153,30 @@ async function CourseDetailContent({ slug }: { slug: string }) {
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <ClockIcon className="h-4 w-4 text-ink-muted" />
-                  <span>{course.duration_label}</span>
+                  <span>
+                    {course.duration_label === "حسب المحتوى" &&
+                    course.modules.length > 0
+                      ? (() => {
+                          const totalLessons = course.modules.reduce(
+                            (sum, m) => sum + m.lessons.length,
+                            0
+                          );
+                          const totalMins = course.modules.reduce(
+                            (sum, m) =>
+                              sum +
+                              m.lessons.reduce(
+                                (s, l) => s + (l.duration_minutes || 0),
+                                0
+                              ),
+                            0
+                          );
+                          if (totalLessons === 0) return "محتوى قيد الإعداد";
+                          return totalMins >= 60
+                            ? `${Math.floor(totalMins / 60)} ساعة • ${totalLessons} درس`
+                            : `${totalMins} دقيقة • ${totalLessons} درس`;
+                        })()
+                      : course.duration_label}
+                  </span>
                 </span>
               </div>
 

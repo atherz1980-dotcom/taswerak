@@ -108,6 +108,13 @@ export function getPaymentStatusMeta(status: PaymentStatus): StatusMeta {
  */
 export function formatPrice(amount: number): string {
   if (amount === 0) return "مجاني";
+  return formatCurrency(amount);
+}
+
+/**
+ * تنسيق المبالغ المالية والضريبية بحيث يظهر الصفر كـ "0 ر.س" وليس "مجاني"
+ */
+export function formatCurrency(amount: number): string {
   const formatted = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,

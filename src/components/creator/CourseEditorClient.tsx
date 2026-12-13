@@ -16,6 +16,7 @@ import {
   CATEGORY_LABELS,
   PRODUCT_TYPE_LABELS,
   calculatePricingBreakdown,
+  formatCurrency,
   formatPrice,
   getCourseStatusMeta,
 } from "@/lib/format";
@@ -924,7 +925,7 @@ function CourseEditorInner({
             <div className="mt-4 space-y-1.5 rounded-xl border border-border-subtle bg-bg-canvas p-4 text-xs tabular-nums">
               <div className="flex justify-between text-ink-secondary">
                 <span>السعر الصافي</span>
-                <span>{formatPrice(pricing.basePrice)}</span>
+                <span>{formatCurrency(pricing.basePrice)}</span>
               </div>
               <div className="flex justify-between text-ink-secondary">
                 <span>
@@ -934,11 +935,11 @@ function CourseEditorInner({
                     : "غير مفعلة"}
                   )
                 </span>
-                <span>{formatPrice(pricing.vatAmount)}</span>
+                <span>{formatCurrency(pricing.vatAmount)}</span>
               </div>
               <div className="flex justify-between border-t border-border-subtle pt-2 text-sm font-bold text-ink-primary">
                 <span>الإجمالي النهائي</span>
-                <span>{formatPrice(pricing.total)}</span>
+                <span>{formatCurrency(pricing.total)}</span>
               </div>
             </div>
 

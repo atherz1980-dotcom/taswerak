@@ -39,7 +39,7 @@ export default function NewCreatorCoursePage() {
   const [level, setLevel] = useState<Course["level"]>("جميع المستويات");
   const [price, setPrice] = useState("290");
   const [compareAtPrice, setCompareAtPrice] = useState("");
-  const [durationLabel, setDurationLabel] = useState("6 ساعات • 12 درساً");
+  const [durationLabel, setDurationLabel] = useState("");
   const [coverImage, setCoverImage] = useState(COVER_OPTIONS[0].url);
   const [outcomesText, setOutcomesText] = useState(
     "إتقان أساسيات التكوين والإضاءة\nتطبيق عملي خطوة بخطوة\nبناء مشروع جاهز للنشر"
@@ -506,7 +506,7 @@ export default function NewCreatorCoursePage() {
         {/* الغلاف والتسعير */}
         <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
           <h2 className="text-base font-bold text-ink-primary">
-            3. صورة الغلاف والتسعير
+            {productType === "recorded_course" ? "2." : "3."} صورة الغلاف والتسعير
           </h2>
 
           <div className="mt-4">

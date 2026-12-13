@@ -9,6 +9,7 @@ import {
   calculateAnnualSavingsPercent,
   calculatePricingBreakdown,
   formatArabicDate,
+  formatCurrency,
   formatPrice,
   getProductTypeLabel,
   getSubscriptionIntervalLabel,
@@ -109,7 +110,7 @@ export default function CreatorSubscriptionsPage() {
             متوسط الدخل الشهري المتكرر (MRR)
           </p>
           <p className="mt-2.5 text-2xl font-bold text-ink-primary tabular-nums">
-            {formatPrice(Number(mrrEquivalent.toFixed(2)))}
+            {formatCurrency(Number(mrrEquivalent.toFixed(2)))}
           </p>
           <p className="mt-0.5 text-xs text-ink-muted">
             تقدير صافي للاشتراكات النشطة

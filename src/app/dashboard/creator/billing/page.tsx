@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { InvoiceModal } from "@/components/ui/InvoiceModal";
 import {
   formatArabicDate,
+  formatCurrency,
   formatPrice,
   getPaymentStatusMeta,
 } from "@/lib/format";
@@ -90,7 +91,7 @@ export default function CreatorBillingPage() {
             إجمالي الفواتير المدفوعة
           </p>
           <p className="mt-2 text-2xl font-bold text-ink-primary tabular-nums">
-            {formatPrice(totalGross)}
+            {formatCurrency(totalGross)}
           </p>
           <p className="mt-1 text-xs text-ink-muted tabular-nums">
             عدد الفواتير المدفوعة: {paidInvoices.length}
@@ -102,7 +103,7 @@ export default function CreatorBillingPage() {
             ضريبة القيمة المضافة المحصّلة
           </p>
           <p className="mt-2 text-2xl font-bold text-ink-primary tabular-nums">
-            {formatPrice(totalVat)}
+            {formatCurrency(totalVat)}
           </p>
           <p className="mt-1 text-xs text-ink-muted tabular-nums">
             النسبة الحالية:{" "}
@@ -117,7 +118,7 @@ export default function CreatorBillingPage() {
             إجمالي الخصومات الممنوحة
           </p>
           <p className="mt-2 text-2xl font-bold text-ink-primary tabular-nums">
-            {formatPrice(totalDiscounts)}
+            {formatCurrency(totalDiscounts)}
           </p>
           <p className="mt-1 text-xs text-ink-muted tabular-nums">
             أكواد الخصم النشطة:{" "}

@@ -276,11 +276,11 @@ function RegisterFormContent() {
                   if (error) setError(null);
                 }}
                 placeholder="tariq"
-                className="h-11 flex-1 bg-transparent px-3 font-mono text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none"
+                className="h-11 min-w-0 flex-1 bg-transparent px-3 font-mono text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none"
               />
               <span
                 dir="ltr"
-                className="border-s border-border-subtle bg-bg-subtle px-3 py-3 font-mono text-xs text-ink-muted"
+                className="shrink-0 whitespace-nowrap border-s border-border-subtle bg-bg-subtle px-3 py-3 font-mono text-xs text-ink-muted"
               >
                 taswerak.com/creator/
               </span>
