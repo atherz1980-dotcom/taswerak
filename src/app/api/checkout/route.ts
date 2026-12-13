@@ -22,9 +22,9 @@ import {
   createStripeCheckoutSession,
 } from "@/lib/stripe";
 import {
-  isStripeConfigured,
   isSupabaseConfigured,
 } from "@/lib/supabase/config";
+import { getResolvedIntegrations } from "@/lib/integrations";
 import {
   getServerAuthSession,
   getSupabaseServiceClient,
@@ -89,8 +89,14 @@ export async function POST(request: Request) {
         .maybeSingle();
       platformStripeEnabled = Boolean(settingsRow?.stripe_enabled);
     }
+    const resolvedIntegrations = await getResolvedIntegrations();
+    const stripeKeyValid =
+      Boolean(resolvedIntegrations.stripeSecretKey) &&
+      (resolvedIntegrations.stripeSecretKey.startsWith("sk_test_") ||
+        resolvedIntegrations.stripeSecretKey.startsWith("sk_live_"));
+
     const stripeActiveForPlatform =
-      isStripeConfigured() && (!supabaseConfigured || platformStripeEnabled);
+      stripeKeyValid && (!supabaseConfigured || platformStripeEnabled);
 
     // =========================================================================
     // المسار 1: اشتراك شهري أو سنوي في باقة مدرب (mode === "subscription")
@@ -182,6 +188,7 @@ export async function POST(request: Request) {
           buyerEmail: studentEmail,
           subscriptionInterval: interval,
           planId: plan.id,
+          secretKey: resolvedIntegrations.stripeSecretKey,
         });
 
         if (session) {
@@ -377,6 +384,7 @@ export async function POST(request: Request) {
         cancelPath: `/courses/${encodeURIComponent(course.slug)}`,
         invoice,
         buyerEmail: studentEmail,
+        secretKey: resolvedIntegrations.stripeSecretKey,
       });
 
       if (session) {

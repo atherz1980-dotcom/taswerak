@@ -100,6 +100,24 @@ type AdminActionBody =
       action: "set_referral_status";
       referralId: string;
       status: "pending" | "approved" | "paid";
+    }
+  | {
+      action: "update_integrations";
+      integrations: {
+        stripe_enabled?: boolean;
+        stripe_mode?: "test" | "live";
+        stripe_publishable_key?: string | null;
+        stripe_secret_key?: string;
+        stripe_webhook_secret?: string;
+        moyasar_enabled?: boolean;
+        moyasar_publishable_key?: string;
+        moyasar_secret_key?: string;
+        tabby_enabled?: boolean;
+        tabby_merchant_code?: string;
+        tabby_secret_key?: string;
+        meta_pixel_id?: string;
+        google_analytics_id?: string;
+      };
     };
 
 export async function POST(request: Request) {
@@ -515,6 +533,58 @@ export async function POST(request: Request) {
           .from("affiliate_referrals")
           .update({ status: body.status })
           .eq("id", body.referralId);
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "update_integrations": {
+        const i = body.integrations;
+        const adminClient = getSupabaseServiceClient() ?? db;
+
+        // تحديث حقول Stripe العامة في platform_settings أيضاً
+        await adminClient
+          .from("platform_settings")
+          .update({
+            stripe_enabled: Boolean(i.stripe_enabled),
+            stripe_mode: i.stripe_mode === "live" ? "live" : "test",
+            stripe_publishable_key: i.stripe_publishable_key?.trim() || null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", 1);
+
+        // قراءة السجل الحالي لعدم مسح المفاتيح السرية غير المرسلة
+        const { data: existingInt } = await adminClient
+          .from("admin_integrations")
+          .select("*")
+          .eq("id", 1)
+          .maybeSingle();
+
+        const payload: Record<string, unknown> = {
+          id: 1,
+          moyasar_enabled: Boolean(i.moyasar_enabled),
+          moyasar_publishable_key: i.moyasar_publishable_key?.trim() || null,
+          tabby_enabled: Boolean(i.tabby_enabled),
+          tabby_merchant_code: i.tabby_merchant_code?.trim() || "taswerak",
+          meta_pixel_id: i.meta_pixel_id?.trim() || null,
+          google_analytics_id: i.google_analytics_id?.trim() || null,
+          stripe_secret_key: i.stripe_secret_key?.trim()
+            ? i.stripe_secret_key.trim()
+            : (existingInt?.stripe_secret_key ?? null),
+          stripe_webhook_secret: i.stripe_webhook_secret?.trim()
+            ? i.stripe_webhook_secret.trim()
+            : (existingInt?.stripe_webhook_secret ?? null),
+          moyasar_secret_key: i.moyasar_secret_key?.trim()
+            ? i.moyasar_secret_key.trim()
+            : (existingInt?.moyasar_secret_key ?? null),
+          tabby_secret_key: i.tabby_secret_key?.trim()
+            ? i.tabby_secret_key.trim()
+            : (existingInt?.tabby_secret_key ?? null),
+          updated_at: new Date().toISOString(),
+        };
+
+        const { error } = await adminClient
+          .from("admin_integrations")
+          .upsert(payload);
         if (error) throw error;
         return NextResponse.json({ ok: true });
       }

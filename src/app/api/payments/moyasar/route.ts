@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Coupon, Course, Instructor } from "@/types";
 import { buildOrderPricing } from "@/lib/stripe";
+import { getResolvedIntegrations } from "@/lib/integrations";
 import { getAppUrl } from "@/lib/supabase/config";
 import {
   getServerAuthSession,
@@ -9,13 +10,14 @@ import {
 
 export async function POST(request: Request) {
   try {
-    const secretKey = process.env.MOYASAR_SECRET_KEY?.trim();
+    const integrations = await getResolvedIntegrations();
+    const secretKey = integrations.moyasarSecretKey;
     if (!secretKey) {
       return NextResponse.json(
         {
           ok: false,
           error:
-            "بوابة ميسّر (Moyasar) غير مفعّلة بعد: أضف MOYASAR_SECRET_KEY في متغيرات البيئة.",
+            "بوابة ميسّر (Moyasar) غير مفعّلة بعد: أضف المفتاح في قسم الربط بالإعدادات أو في متغيرات الاستضافة MOYASAR_SECRET_KEY.",
         },
         { status: 503 }
       );

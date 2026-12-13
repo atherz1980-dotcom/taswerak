@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyStripeWebhookSignature } from "@/lib/stripe";
+import { getResolvedIntegrations } from "@/lib/integrations";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
 interface StripeEventPayload {
@@ -33,10 +34,9 @@ export async function POST(request: Request) {
   try {
     const rawBody = await request.text();
     const signature = request.headers.get("stripe-signature");
-    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? "";
-    const hasWebhookSecret =
-      Boolean(webhookSecret) &&
-      !webhookSecret.includes("your_webhook_signing_secret");
+    const integrations = await getResolvedIntegrations();
+    const webhookSecret = integrations.stripeWebhookSecret;
+    const hasWebhookSecret = Boolean(webhookSecret);
 
     if (process.env.NODE_ENV === "production" && !hasWebhookSecret) {
       return NextResponse.json(

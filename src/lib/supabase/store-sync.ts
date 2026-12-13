@@ -203,7 +203,12 @@ export async function fetchStoreStateFromSupabase(): Promise<Partial<CreatorStor
     .maybeSingle();
 
   const effectiveRole = myProfile?.role ?? user.user_metadata?.role;
-  const role = effectiveRole === "creator" ? "creator" : "student";
+  const isAdmin = effectiveRole === "admin";
+  const role: "creator" | "student" | "admin" = isAdmin
+    ? "admin"
+    : effectiveRole === "creator"
+      ? "creator"
+      : "student";
 
   const [
     { data: creatorProfiles },
@@ -214,58 +219,76 @@ export async function fetchStoreStateFromSupabase(): Promise<Partial<CreatorStor
     { data: plansRows },
     { data: subsRows },
   ] = await Promise.all([
-    supabase.from("profiles").select("*").eq("role", "creator"),
-    role === "creator"
+    supabase.from("profiles").select("*").in("role", ["creator", "admin"]),
+    isAdmin
       ? supabase
           .from("courses")
           .select("*, modules(*, lessons(*))")
-          .eq("creator_id", user.id)
           .order("created_at", { ascending: false })
-      : supabase
-          .from("courses")
-          .select("*, modules(*, lessons(*))")
-          .eq("status", "published")
-          .order("created_at", { ascending: false }),
-    role === "creator"
-      ? supabase.from("enrollments").select("*").eq("creator_id", user.id)
-      : supabase.from("enrollments").select("*").eq("student_id", user.id),
-    role === "creator"
-      ? supabase.from("coupons").select("*").eq("creator_id", user.id)
-      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-    role === "creator"
+      : role === "creator"
+        ? supabase
+            .from("courses")
+            .select("*, modules(*, lessons(*))")
+            .eq("creator_id", user.id)
+            .order("created_at", { ascending: false })
+        : supabase
+            .from("courses")
+            .select("*, modules(*, lessons(*))")
+            .eq("status", "published")
+            .order("created_at", { ascending: false }),
+    isAdmin
+      ? supabase.from("enrollments").select("*")
+      : role === "creator"
+        ? supabase.from("enrollments").select("*").eq("creator_id", user.id)
+        : supabase.from("enrollments").select("*").eq("student_id", user.id),
+    isAdmin
+      ? supabase.from("coupons").select("*")
+      : role === "creator"
+        ? supabase.from("coupons").select("*").eq("creator_id", user.id)
+        : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    isAdmin
       ? supabase
           .from("invoices")
           .select("*")
-          .eq("creator_id", user.id)
           .order("issued_at", { ascending: false })
-      : supabase
-          .from("invoices")
-          .select("*")
-          .eq("student_id", user.id)
-          .order("issued_at", { ascending: false }),
-    role === "creator"
-      ? supabase.from("membership_plans").select("*").eq("creator_id", user.id)
-      : supabase.from("membership_plans").select("*").eq("is_enabled", true),
-    role === "creator"
-      ? supabase
-          .from("student_subscriptions")
-          .select("*")
-          .eq("creator_id", user.id)
-      : supabase
-          .from("student_subscriptions")
-          .select("*")
-          .eq("student_id", user.id),
+      : role === "creator"
+        ? supabase
+            .from("invoices")
+            .select("*")
+            .eq("creator_id", user.id)
+            .order("issued_at", { ascending: false })
+        : supabase
+            .from("invoices")
+            .select("*")
+            .eq("student_id", user.id)
+            .order("issued_at", { ascending: false }),
+    isAdmin
+      ? supabase.from("membership_plans").select("*")
+      : role === "creator"
+        ? supabase.from("membership_plans").select("*").eq("creator_id", user.id)
+        : supabase.from("membership_plans").select("*").eq("is_enabled", true),
+    isAdmin
+      ? supabase.from("student_subscriptions").select("*")
+      : role === "creator"
+        ? supabase
+            .from("student_subscriptions")
+            .select("*")
+            .eq("creator_id", user.id)
+        : supabase
+            .from("student_subscriptions")
+            .select("*")
+            .eq("student_id", user.id),
   ]);
 
   const instructors = (creatorProfiles ?? []).map((r) =>
     mapDbInstructor(r as Record<string, unknown>)
   );
-  if (role === "creator" && myProfile && !instructors.some((i) => i.id === user.id)) {
+  if ((role === "creator" || isAdmin) && myProfile && !instructors.some((i) => i.id === user.id)) {
     instructors.unshift(mapDbInstructor(myProfile as Record<string, unknown>));
   }
 
   const students: Student[] =
-    role === "student"
+    role === "student" || isAdmin
       ? [
           mapDbStudent({
             ...(myProfile ?? {}),
@@ -274,7 +297,7 @@ export async function fetchStoreStateFromSupabase(): Promise<Partial<CreatorStor
             full_name:
               myProfile?.full_name ??
               user.user_metadata?.full_name ??
-              "طالب تصويرك",
+              "مستخدم تصويرك",
           }),
         ]
       : [];
@@ -292,8 +315,10 @@ export async function fetchStoreStateFromSupabase(): Promise<Partial<CreatorStor
   }
 
   return {
-    activeCreatorId: role === "creator" ? user.id : instructors[0]?.id ?? "",
-    activeStudentId: role === "student" ? user.id : "",
+    activeUserRole: role,
+    activeCreatorId:
+      role === "creator" || isAdmin ? user.id : instructors[0]?.id ?? "",
+    activeStudentId: role === "student" || isAdmin ? user.id : "",
     instructors,
     students,
     courses: (coursesRows ?? []).map((r) =>

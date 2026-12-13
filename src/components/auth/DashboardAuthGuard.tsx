@@ -18,13 +18,9 @@ export async function DashboardAuthGuard({
     redirect("/login");
   }
 
-  if (session.role !== requiredRole) {
+  if (session.role !== requiredRole && session.role !== "admin") {
     const target =
-      session.role === "admin"
-        ? "/dashboard/admin"
-        : session.role === "creator"
-          ? "/dashboard/creator"
-          : "/dashboard/student";
+      session.role === "creator" ? "/dashboard/creator" : "/dashboard/student";
     redirect(target);
   }
 

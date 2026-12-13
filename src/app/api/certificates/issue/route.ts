@@ -46,18 +46,20 @@ export async function POST(request: Request) {
       .eq("course_id", courseId)
       .maybeSingle();
 
-    if (!enrollment || enrollment.status !== "active") {
-      return NextResponse.json(
-        { ok: false, error: "يجب أن تكون مشتركاً نشطاً في هذه الدورة." },
-        { status: 403 }
-      );
-    }
+    if (session.role !== "admin") {
+      if (!enrollment || enrollment.status !== "active") {
+        return NextResponse.json(
+          { ok: false, error: "يجب أن تكون مشتركاً نشطاً في هذه الدورة." },
+          { status: 403 }
+        );
+      }
 
-    if (Number(enrollment.progress_percent ?? 0) < 100) {
-      return NextResponse.json(
-        { ok: false, error: "أكمل 100% من الدروس أولاً لإصدار الشهادة." },
-        { status: 400 }
-      );
+      if (Number(enrollment.progress_percent ?? 0) < 100) {
+        return NextResponse.json(
+          { ok: false, error: "أكمل 100% من الدروس أولاً لإصدار الشهادة." },
+          { status: 400 }
+        );
+      }
     }
 
     const { data: existing } = await db

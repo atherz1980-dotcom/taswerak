@@ -203,11 +203,40 @@ export function StudentDashboardProvider({
       }
     }
 
-    return [...directItems, ...membershipItems];
+    // 3. فتح جميع الدورات تلقائياً للأدمن (صلاحية الوصول الشامل للمدير العام)
+    const adminItems: StudentEnrollmentItem[] = [];
+    if (state.activeUserRole === "admin") {
+      for (const course of state.courses) {
+        if (directCourseIds.has(course.id)) continue;
+        directCourseIds.add(course.id);
+        adminItems.push({
+          enrollment: {
+            id: `admin-access-${course.id}`,
+            student_id: activeStudent.id,
+            student_name: activeStudent.full_name,
+            student_email: activeStudent.email,
+            course_id: course.id,
+            creator_id: course.creator_id,
+            status: "active",
+            payment_status: "paid",
+            paid_amount: 0,
+            progress_percent: 0,
+            completed_lesson_ids: [],
+            enrolled_at: "2020-01-01T00:00:00.000Z",
+          },
+          course,
+          instructor: instructorMap.get(course.creator_id),
+          viaMembershipPlanName: "صلاحية المدير العام",
+        });
+      }
+    }
+
+    return [...directItems, ...membershipItems, ...adminItems];
   }, [
     state.enrollments,
     state.courses,
     state.instructors,
+    state.activeUserRole,
     activeStudent,
     studentSubscriptions,
   ]);

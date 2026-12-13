@@ -12,8 +12,8 @@ import {
 import {
   DEFAULT_PLATFORM_SETTINGS,
 } from "@/lib/data-service";
+import { getPublicIntegrationsStatus } from "@/lib/integrations";
 import {
-  isStripeConfigured,
   isSupabaseConfigured,
 } from "@/lib/supabase/config";
 import {
@@ -64,16 +64,7 @@ export async function GET() {
         affiliateLinks: [],
         affiliateReferrals: [],
         courseBundles: [],
-        stripeServerConfigured: isStripeConfigured(),
-      gatewaysConfigured: {
-        stripe: isStripeConfigured(),
-        moyasar: Boolean(
-          process.env.MOYASAR_SECRET_KEY ||
-            process.env.NEXT_PUBLIC_MOYASAR_PUBLISHABLE_KEY
-        ),
-        tabby: Boolean(process.env.TABBY_SECRET_KEY),
-        metaPixel: Boolean(process.env.NEXT_PUBLIC_META_PIXEL_ID),
-      },
+        integrationsStatus: await getPublicIntegrationsStatus(),
       });
     }
 
@@ -145,6 +136,8 @@ export async function GET() {
         .order("created_at", { ascending: false }),
     ]);
 
+    const integrationsStatus = await getPublicIntegrationsStatus();
+
     return NextResponse.json({
       ok: true,
       mode: "supabase",
@@ -161,16 +154,14 @@ export async function GET() {
       affiliateLinks: affLinksRes.data ?? [],
       affiliateReferrals: affRefsRes.data ?? [],
       courseBundles: bundlesRes.data ?? [],
-      stripeServerConfigured: isStripeConfigured(),
+      stripeServerConfigured: integrationsStatus.stripeConfigured,
       gatewaysConfigured: {
-        stripe: isStripeConfigured(),
-        moyasar: Boolean(
-          process.env.MOYASAR_SECRET_KEY ||
-            process.env.NEXT_PUBLIC_MOYASAR_PUBLISHABLE_KEY
-        ),
-        tabby: Boolean(process.env.TABBY_SECRET_KEY),
-        metaPixel: Boolean(process.env.NEXT_PUBLIC_META_PIXEL_ID),
+        stripe: integrationsStatus.stripeConfigured,
+        moyasar: integrationsStatus.moyasarConfigured,
+        tabby: integrationsStatus.tabbyConfigured,
+        metaPixel: Boolean(integrationsStatus.metaPixelId),
       },
+      integrationsStatus,
     });
   } catch (err) {
     const message =

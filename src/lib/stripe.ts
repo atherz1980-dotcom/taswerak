@@ -8,7 +8,7 @@ import type {
   SubscriptionInterval,
 } from "@/types";
 import { calculatePricingBreakdown } from "@/lib/format";
-import { getAppUrl, isStripeConfigured } from "@/lib/supabase/config";
+import { getAppUrl } from "@/lib/supabase/config";
 
 export function generateInvoiceNumber(): string {
   const randomDigits = Math.floor(10000 + Math.random() * 89999);
@@ -137,10 +137,18 @@ export async function createStripeCheckoutSession(params: {
   stripeAccountId?: string;
   subscriptionInterval?: SubscriptionInterval;
   planId?: string;
+  secretKey?: string;
 }): Promise<StripeCheckoutResponse | null> {
-  if (!isStripeConfigured()) return null;
+  const secretKey =
+    params.secretKey?.trim() || process.env.STRIPE_SECRET_KEY?.trim() || "";
+  if (
+    !secretKey ||
+    secretKey.includes("your_secret_key") ||
+    (!secretKey.startsWith("sk_test_") && !secretKey.startsWith("sk_live_"))
+  ) {
+    return null;
+  }
 
-  const secretKey = process.env.STRIPE_SECRET_KEY!.trim();
   const appUrl = getAppUrl();
   const unitAmountHalalas = Math.round(params.invoice.total_amount * 100);
   const mode = params.mode ?? "payment";

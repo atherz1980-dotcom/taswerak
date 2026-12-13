@@ -41,7 +41,7 @@ export async function POST(request: Request) {
       .eq("course_id", courseId)
       .maybeSingle();
 
-    if (!enrollment || enrollment.status !== "active") {
+    if (session.role !== "admin" && (!enrollment || enrollment.status !== "active")) {
       return NextResponse.json(
         { ok: false, error: "التقييم متاح للطلاب المشتركين في هذه الدورة فقط." },
         { status: 403 }

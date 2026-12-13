@@ -228,6 +228,14 @@ export function CreatorShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2.5">
+            {state.activeUserRole === "admin" && (
+              <Link
+                href="/dashboard/admin"
+                className="inline-flex h-9 items-center rounded-xl bg-ink-primary px-3 text-xs font-semibold text-white hover:bg-zinc-800"
+              >
+                لوحة الأدمن
+              </Link>
+            )}
             <NotificationBell />
             {!isLiveSupabase ? (
               <>

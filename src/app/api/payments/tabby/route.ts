@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Coupon, Course, Instructor } from "@/types";
 import { buildOrderPricing } from "@/lib/stripe";
+import { getResolvedIntegrations } from "@/lib/integrations";
 import { getAppUrl } from "@/lib/supabase/config";
 import {
   getServerAuthSession,
@@ -9,14 +10,15 @@ import {
 
 export async function POST(request: Request) {
   try {
-    const secretKey = process.env.TABBY_SECRET_KEY?.trim();
-    const merchantCode = process.env.TABBY_MERCHANT_CODE?.trim() || "taswerak";
+    const integrations = await getResolvedIntegrations();
+    const secretKey = integrations.tabbySecretKey;
+    const merchantCode = integrations.tabbyMerchantCode || "taswerak";
     if (!secretKey) {
       return NextResponse.json(
         {
           ok: false,
           error:
-            "بوابة تابي (Tabby) غير مفعّلة بعد: أضف TABBY_SECRET_KEY في متغيرات البيئة.",
+            "بوابة تابي (Tabby) غير مفعّلة بعد: أضف المفتاح في قسم الربط بالإعدادات أو في متغيرات الاستضافة TABBY_SECRET_KEY.",
         },
         { status: 503 }
       );

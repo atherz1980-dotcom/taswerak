@@ -53,6 +53,7 @@ import { calculatePricingBreakdown } from "@/lib/format";
 const STORAGE_KEY = "taswerak_creator_dashboard_v1";
 
 export interface CreatorStoreState {
+  activeUserRole?: "creator" | "student" | "admin";
   activeCreatorId: string;
   activeStudentId: string;
   instructors: Instructor[];
@@ -106,6 +107,7 @@ export function getSharedClientSnapshot(): CreatorStoreState {
     const parsed = JSON.parse(raw) as Partial<CreatorStoreState>;
     cachedRaw = raw;
     cachedSnapshot = {
+      activeUserRole: parsed.activeUserRole,
       activeCreatorId: parsed.activeCreatorId || INITIAL_STATE.activeCreatorId,
       activeStudentId: parsed.activeStudentId || INITIAL_STATE.activeStudentId,
       instructors: parsed.instructors || INITIAL_STATE.instructors,
@@ -294,8 +296,6 @@ function generateId(prefix: string) {
     .slice(2, 6)}`;
 }
 
-let didHydrateSupabase = false;
-
 export function CreatorDashboardProvider({
   children,
 }: {
@@ -309,8 +309,7 @@ export function CreatorDashboardProvider({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isSupabaseConfigured() || didHydrateSupabase) return;
-    didHydrateSupabase = true;
+    if (!isSupabaseConfigured()) return;
     void fetchStoreStateFromSupabase().then((patch) => {
       if (patch) hydrateSharedStore(patch);
     });
@@ -332,24 +331,38 @@ export function CreatorDashboardProvider({
     [state.instructors, state.activeCreatorId]
   );
 
+  const isAdminUser = state.activeUserRole === "admin";
+
   const creatorCourses = useMemo(
-    () => state.courses.filter((c) => c.creator_id === activeCreator.id),
-    [state.courses, activeCreator.id]
+    () =>
+      isAdminUser
+        ? state.courses
+        : state.courses.filter((c) => c.creator_id === activeCreator.id),
+    [state.courses, activeCreator.id, isAdminUser]
   );
 
   const creatorEnrollments = useMemo(
-    () => state.enrollments.filter((e) => e.creator_id === activeCreator.id),
-    [state.enrollments, activeCreator.id]
+    () =>
+      isAdminUser
+        ? state.enrollments
+        : state.enrollments.filter((e) => e.creator_id === activeCreator.id),
+    [state.enrollments, activeCreator.id, isAdminUser]
   );
 
   const creatorCoupons = useMemo(
-    () => state.coupons.filter((c) => c.creator_id === activeCreator.id),
-    [state.coupons, activeCreator.id]
+    () =>
+      isAdminUser
+        ? state.coupons
+        : state.coupons.filter((c) => c.creator_id === activeCreator.id),
+    [state.coupons, activeCreator.id, isAdminUser]
   );
 
   const creatorInvoices = useMemo(
-    () => state.invoices.filter((inv) => inv.creator_id === activeCreator.id),
-    [state.invoices, activeCreator.id]
+    () =>
+      isAdminUser
+        ? state.invoices
+        : state.invoices.filter((inv) => inv.creator_id === activeCreator.id),
+    [state.invoices, activeCreator.id, isAdminUser]
   );
 
   const activeCreatorPlan = useMemo<CreatorMembershipPlan>(() => {

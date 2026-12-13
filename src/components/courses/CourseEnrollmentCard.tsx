@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Coupon, Course, Enrollment, Instructor, Invoice } from "@/types";
 import { calculatePricingBreakdown, formatPrice } from "@/lib/format";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { fetchStoreStateFromSupabase } from "@/lib/supabase/store-sync";
 import {
   CURRENCY_RATES,
   formatConvertedPrice,
@@ -13,6 +15,7 @@ import {
   commitSharedState,
   getSharedClientSnapshot,
   getSharedServerSnapshot,
+  hydrateSharedStore,
   subscribeSharedStore,
 } from "@/components/creator/CreatorStoreContext";
 import { ModalDialog } from "@/components/ui/ModalDialog";
@@ -48,6 +51,15 @@ export function CourseEnrollmentCard({
   const activeStudent =
     sharedState.students.find((s) => s.id === sharedState.activeStudentId) ??
     sharedState.students[0];
+
+  const isAdminUser = sharedState.activeUserRole === "admin";
+
+  useEffect(() => {
+    if (!isSupabaseConfigured() || sharedState.activeUserRole) return;
+    void fetchStoreStateFromSupabase().then((patch) => {
+      if (patch) hydrateSharedStore(patch);
+    });
+  }, [sharedState.activeUserRole]);
 
   const [currency, setCurrency] = useState<SupportedCurrency>("SAR");
   const [saleEndsAt] = useState<string>(() =>
@@ -388,6 +400,25 @@ export function CourseEnrollmentCard({
               <span>عرض وطباعة الفاتورة الضريبية</span>
             </button>
           </div>
+        </div>
+      ) : isAdminUser ? (
+        <div className="mt-5 space-y-2.5">
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-medium text-indigo-950">
+            صلاحية الأدمن: جميع الدورات مفتوحة لك للمعاينة والإدارة.
+          </div>
+          <Link
+            href={`/dashboard/student/courses/${course.id}/learn`}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800"
+          >
+            <PlayIcon className="h-4 w-4" />
+            <span>دخول ومشاهدة الدروس الآن</span>
+          </Link>
+          <Link
+            href={`/dashboard/creator/courses/${course.id}`}
+            className="flex h-10 w-full items-center justify-center rounded-xl border border-border-subtle bg-bg-canvas px-4 text-xs font-semibold text-ink-primary transition-colors hover:bg-bg-subtle"
+          >
+            تعديل الدورة والمنهج في المحرر
+          </Link>
         </div>
       ) : existingEnrollment ? (
         <div className="mt-5 space-y-2.5">

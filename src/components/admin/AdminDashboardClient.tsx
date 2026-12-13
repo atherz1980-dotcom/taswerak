@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { AdminIntegrationsSection } from "@/components/admin/AdminIntegrationsSection";
 import { formatCurrency } from "@/lib/format";
+import type { PublicIntegrationsStatus } from "@/lib/integrations";
 import { signOutCurrentUser } from "@/lib/supabase/client";
 import type { CreatorPayout, PlatformSettings } from "@/types";
 import {
@@ -151,12 +153,7 @@ interface AdminOverviewResponse {
     status: "pending" | "approved" | "paid";
   }[];
   stripeServerConfigured?: boolean;
-  gatewaysConfigured?: {
-    stripe: boolean;
-    moyasar: boolean;
-    tabby: boolean;
-    metaPixel: boolean;
-  };
+  integrationsStatus?: PublicIntegrationsStatus;
 }
 
 const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboardIcon }[] = [
@@ -166,7 +163,7 @@ const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboardIcon
   { id: "billing", label: "المالية والفواتير", icon: ReceiptIcon },
   { id: "payouts", label: "توزيع النسب والمستحقات", icon: CreditCardIcon },
   { id: "access", label: "التسجيلات والاشتراكات", icon: RepeatIcon },
-  { id: "settings", label: "إعدادات الموقع وبوابات الدفع", icon: SettingsIcon },
+  { id: "settings", label: "الإعدادات والربط", icon: SettingsIcon },
 ];
 
 export function AdminDashboardClient() {
@@ -193,12 +190,26 @@ export function AdminDashboardClient() {
   const [affiliateReferrals, setAffiliateReferrals] = useState<
     NonNullable<AdminOverviewResponse["affiliateReferrals"]>
   >([]);
-  const [stripeServerConfigured, setStripeServerConfigured] = useState(false);
-  const [gatewaysConfigured, setGatewaysConfigured] = useState({
-    stripe: false,
-    moyasar: false,
-    tabby: false,
-    metaPixel: false,
+  const [settingsSubTab, setSettingsSubTab] = useState<"general" | "integrations">("general");
+  const [integrationsStatus, setIntegrationsStatus] = useState<PublicIntegrationsStatus>({
+    moyasarEnabled: false,
+    moyasarPublishableKey: "",
+    tabbyEnabled: false,
+    tabbyMerchantCode: "taswerak",
+    metaPixelId: "",
+    googleAnalyticsId: "",
+    stripeConfigured: false,
+    stripeWebhookConfigured: false,
+    moyasarConfigured: false,
+    tabbyConfigured: false,
+    stripeSource: "none",
+    stripeWebhookSource: "none",
+    moyasarSource: "none",
+    tabbySource: "none",
+    stripeSecretMask: "",
+    stripeWebhookMask: "",
+    moyasarSecretMask: "",
+    tabbySecretMask: "",
   });
   const [settingsForm, setSettingsForm] = useState<PlatformSettings>({
     id: 1,
@@ -282,9 +293,8 @@ export function AdminDashboardClient() {
       setPayouts(data.creatorPayouts ?? []);
       setAffiliateLinks(data.affiliateLinks ?? []);
       setAffiliateReferrals(data.affiliateReferrals ?? []);
-      setStripeServerConfigured(Boolean(data.stripeServerConfigured));
-      if (data.gatewaysConfigured) {
-        setGatewaysConfigured(data.gatewaysConfigured);
+      if (data.integrationsStatus) {
+        setIntegrationsStatus(data.integrationsStatus);
       }
       if (data.platformSettings) {
         setSettingsForm(data.platformSettings);
@@ -534,7 +544,21 @@ export function AdminDashboardClient() {
           })}
         </nav>
 
-        <div className="space-y-2 border-t border-border-subtle p-4 text-xs">
+        <div className="space-y-1.5 border-t border-border-subtle p-4 text-xs">
+          <Link
+            href="/dashboard/student/courses"
+            className="flex items-center justify-between rounded-lg px-3 py-2 font-medium text-emerald-700 hover:bg-emerald-50"
+          >
+            <span>جميع الدورات (وصول شامل)</span>
+            <ExternalLinkIcon className="h-3.5 w-3.5" />
+          </Link>
+          <Link
+            href="/dashboard/creator/courses"
+            className="flex items-center justify-between rounded-lg px-3 py-2 font-medium text-indigo-700 hover:bg-indigo-50"
+          >
+            <span>إدارة المناهج والاختبارات</span>
+            <ExternalLinkIcon className="h-3.5 w-3.5" />
+          </Link>
           <Link
             href="/"
             className="flex items-center justify-between rounded-lg px-3 py-2 text-ink-secondary hover:bg-bg-subtle hover:text-ink-primary"
@@ -1215,7 +1239,19 @@ export function AdminDashboardClient() {
                             </button>
                           </td>
                           <td className="py-3">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Link
+                                href={`/dashboard/student/courses/${c.id}/learn`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                              >
+                                مشاهدة الدروس
+                              </Link>
+                              <Link
+                                href={`/dashboard/creator/courses/${c.id}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100"
+                              >
+                                المحرر الكامل
+                              </Link>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2016,304 +2052,197 @@ export function AdminDashboardClient() {
             </div>
           )}
 
-          {/* التبويب: إعدادات المنصة وStripe المركزية */}
+          {/* التبويب: الإعدادات والربط */}
           {activeTab === "settings" && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void runAction(
-                  {
-                    action: "update_platform_settings",
-                    settings: settingsForm,
-                  },
-                  "تم حفظ إعدادات المنصة وتحديث الموقع الحي فوراً.",
-                  "save-settings"
-                );
-              }}
-              className="space-y-6"
-            >
-              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
-                <h2 className="text-base font-bold text-ink-primary">
-                  إعدادات الهوية والتواصل (تنعكس فوراً على الموقع الحي)
-                </h2>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-ink-primary">
-                      اسم المنصة
-                    </label>
-                    <input
-                      type="text"
-                      value={settingsForm.site_name}
-                      onChange={(e) =>
-                        setSettingsForm((s) => ({ ...s, site_name: e.target.value }))
-                      }
-                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-ink-primary">
-                      بريد الدعم الفني
-                    </label>
-                    <input
-                      type="email"
-                      dir="ltr"
-                      value={settingsForm.support_email}
-                      onChange={(e) =>
-                        setSettingsForm((s) => ({
-                          ...s,
-                          support_email: e.target.value,
-                        }))
-                      }
-                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-ink-primary">
-                      رقم الهاتف / الواتساب
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settingsForm.support_phone}
-                      onChange={(e) =>
-                        setSettingsForm((s) => ({
-                          ...s,
-                          support_phone: e.target.value,
-                        }))
-                      }
-                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-ink-primary">
-                      نسبة عمولة المنصة (%)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step="0.5"
-                      value={settingsForm.platform_commission_rate}
-                      onChange={(e) =>
-                        setSettingsForm((s) => ({
-                          ...s,
-                          platform_commission_rate: Number(e.target.value) || 0,
-                        }))
-                      }
-                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs tabular-nums"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-semibold text-ink-primary">
-                      الوصف التعريفي للمنصة (يظهر في الفوتر)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={settingsForm.site_tagline}
-                      onChange={(e) =>
-                        setSettingsForm((s) => ({
-                          ...s,
-                          site_tagline: e.target.value,
-                        }))
-                      }
-                      className="mt-1.5 w-full rounded-xl border border-border-subtle bg-bg-canvas p-3 text-xs"
-                    />
-                  </div>
-                </div>
-              </section>
-
-              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-bold text-ink-primary">
-                      بوابة الدفع المركزية Stripe (حساب الأدمن فقط)
-                    </h2>
-                    <p className="mt-0.5 text-xs text-ink-secondary">
-                      تصل جميع مدفوعات الطلاب إلى حساب المنصة الرئيسي ثم توزَّع
-                      على المدربين.
-                    </p>
-                  </div>
-                  <span
-                    className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
-                      stripeServerConfigured
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-amber-50 text-amber-800"
-                    }`}
-                  >
-                    {stripeServerConfigured
-                      ? "مفتاح الخادم STRIPE_SECRET_KEY مضبوط"
-                      : "مفتاح STRIPE_SECRET_KEY غير مضاف بعد"}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-ink-primary">
-                      وضع التشغيل (Stripe Mode)
-                    </label>
-                    <select
-                      value={settingsForm.stripe_mode}
-                      onChange={(e) =>
-                        setSettingsForm((s) => ({
-                          ...s,
-                          stripe_mode:
-                            e.target.value === "live" ? "live" : "test",
-                        }))
-                      }
-                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
-                    >
-                      <option value="test">Test (تجريبي)</option>
-                      <option value="live">Live (إنتاج حي)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-ink-primary">
-                      المفتاح العام (Publishable Key)
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settingsForm.stripe_publishable_key ?? ""}
-                      onChange={(e) =>
-                        setSettingsForm((s) => ({
-                          ...s,
-                          stripe_publishable_key: e.target.value,
-                        }))
-                      }
-                      placeholder="pk_live_... أو pk_test_..."
-                      className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-6 pt-2 text-xs font-medium">
-                  <label className="inline-flex cursor-pointer items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={settingsForm.stripe_enabled}
-                      onChange={(e) =>
-                        setSettingsForm((s) => ({
-                          ...s,
-                          stripe_enabled: e.target.checked,
-                        }))
-                      }
-                      className="h-4 w-4 rounded accent-ink-primary"
-                    />
-                    <span>تفعيل الدفع عبر Stripe للطلاب</span>
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={settingsForm.allow_creator_signup}
-                      onChange={(e) =>
-                        setSettingsForm((s) => ({
-                          ...s,
-                          allow_creator_signup: e.target.checked,
-                        }))
-                      }
-                      className="h-4 w-4 rounded accent-ink-primary"
-                    />
-                    <span>السماح بتسجيل مدربين جدد</span>
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-amber-800">
-                    <input
-                      type="checkbox"
-                      checked={settingsForm.maintenance_mode}
-                      onChange={(e) =>
-                        setSettingsForm((s) => ({
-                          ...s,
-                          maintenance_mode: e.target.checked,
-                        }))
-                      }
-                      className="h-4 w-4 rounded accent-amber-600"
-                    />
-                    <span>تفعيل شريط وضع الصيانة على الموقع الحي</span>
-                  </label>
-                </div>
-              </section>
-
-              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
-                <div>
-                  <h2 className="text-base font-bold text-ink-primary">
-                    بوابات الدفع الخليجية والتتبع (Moyasar • Tabby • Meta Pixel)
-                  </h2>
-                  <p className="mt-0.5 text-xs text-ink-secondary">
-                    حالة الربط الفعلية للمفاتيح السرية المخزنة في متغيرات البيئة (Hostinger hPanel).
-                  </p>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="rounded-xl border border-border-subtle bg-bg-canvas p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-ink-primary">
-                        ميسّر (Moyasar)
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                          gatewaysConfigured.moyasar
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-50 text-amber-800"
-                        }`}
-                      >
-                        {gatewaysConfigured.moyasar ? "مفعّل" : "غير مضبوط"}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 font-mono text-[10px] text-ink-muted" dir="ltr">
-                      MOYASAR_SECRET_KEY
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-border-subtle bg-bg-canvas p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-ink-primary">
-                        تابي (Tabby 4 دفعات)
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                          gatewaysConfigured.tabby
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-50 text-amber-800"
-                        }`}
-                      >
-                        {gatewaysConfigured.tabby ? "مفعّل" : "غير مضبوط"}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 font-mono text-[10px] text-ink-muted" dir="ltr">
-                      TABBY_SECRET_KEY
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-border-subtle bg-bg-canvas p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-ink-primary">
-                        Meta Pixel (التتبع)
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                          gatewaysConfigured.metaPixel
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-50 text-amber-800"
-                        }`}
-                      >
-                        {gatewaysConfigured.metaPixel ? "مفعّل" : "غير مضبوط"}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 font-mono text-[10px] text-ink-muted" dir="ltr">
-                      NEXT_PUBLIC_META_PIXEL_ID
-                    </p>
-                  </div>
-                </div>
-              </section>
-
-              <div className="flex justify-end">
+            <div className="space-y-6">
+              <div className="inline-flex rounded-2xl border border-border-subtle bg-bg-surface p-1.5 text-xs font-semibold">
                 <button
-                  type="submit"
-                  disabled={busyId === "save-settings"}
-                  className="h-11 rounded-xl bg-ink-primary px-6 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50"
+                  type="button"
+                  onClick={() => setSettingsSubTab("general")}
+                  className={`rounded-xl px-4 py-2 transition-colors ${
+                    settingsSubTab === "general"
+                      ? "bg-ink-primary text-white"
+                      : "text-ink-secondary hover:text-ink-primary"
+                  }`}
                 >
-                  حفظ إعدادات المنصة
+                  الإعدادات العامة للمنصة
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsSubTab("integrations")}
+                  className={`rounded-xl px-4 py-2 transition-colors ${
+                    settingsSubTab === "integrations"
+                      ? "bg-ink-primary text-white"
+                      : "text-ink-secondary hover:text-ink-primary"
+                  }`}
+                >
+                  الربط (بوابات الدفع والتكامل)
                 </button>
               </div>
-            </form>
+
+              {settingsSubTab === "general" ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void runAction(
+                      {
+                        action: "update_platform_settings",
+                        settings: settingsForm,
+                      },
+                      "تم حفظ إعدادات المنصة وتحديث الموقع الحي فوراً.",
+                      "save-settings"
+                    );
+                  }}
+                  className="space-y-6"
+                >
+                  <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
+                    <h2 className="text-base font-bold text-ink-primary">
+                      إعدادات الهوية والتواصل (تنعكس فوراً على الموقع الحي)
+                    </h2>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-xs font-semibold text-ink-primary">
+                          اسم المنصة
+                        </label>
+                        <input
+                          type="text"
+                          value={settingsForm.site_name}
+                          onChange={(e) =>
+                            setSettingsForm((s) => ({ ...s, site_name: e.target.value }))
+                          }
+                          className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-ink-primary">
+                          بريد الدعم الفني
+                        </label>
+                        <input
+                          type="email"
+                          dir="ltr"
+                          value={settingsForm.support_email}
+                          onChange={(e) =>
+                            setSettingsForm((s) => ({
+                              ...s,
+                              support_email: e.target.value,
+                            }))
+                          }
+                          className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-ink-primary">
+                          رقم الهاتف / الواتساب
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={settingsForm.support_phone}
+                          onChange={(e) =>
+                            setSettingsForm((s) => ({
+                              ...s,
+                              support_phone: e.target.value,
+                            }))
+                          }
+                          className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-ink-primary">
+                          نسبة عمولة المنصة (%)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step="0.5"
+                          value={settingsForm.platform_commission_rate}
+                          onChange={(e) =>
+                            setSettingsForm((s) => ({
+                              ...s,
+                              platform_commission_rate: Number(e.target.value) || 0,
+                            }))
+                          }
+                          className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs tabular-nums"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-ink-primary">
+                          الوصف التعريفي للمنصة (يظهر في الفوتر)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={settingsForm.site_tagline}
+                          onChange={(e) =>
+                            setSettingsForm((s) => ({
+                              ...s,
+                              site_tagline: e.target.value,
+                            }))
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-border-subtle bg-bg-canvas p-3 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-6 pt-2 text-xs font-medium">
+                      <label className="inline-flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={settingsForm.allow_creator_signup}
+                          onChange={(e) =>
+                            setSettingsForm((s) => ({
+                              ...s,
+                              allow_creator_signup: e.target.checked,
+                            }))
+                          }
+                          className="h-4 w-4 rounded accent-ink-primary"
+                        />
+                        <span>السماح بتسجيل مدربين جدد</span>
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-amber-800">
+                        <input
+                          type="checkbox"
+                          checked={settingsForm.maintenance_mode}
+                          onChange={(e) =>
+                            setSettingsForm((s) => ({
+                              ...s,
+                              maintenance_mode: e.target.checked,
+                            }))
+                          }
+                          className="h-4 w-4 rounded accent-amber-600"
+                        />
+                        <span>تفعيل شريط وضع الصيانة على الموقع الحي</span>
+                      </label>
+                    </div>
+                  </section>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={busyId === "save-settings"}
+                      className="h-11 rounded-xl bg-ink-primary px-6 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50"
+                    >
+                      حفظ الإعدادات العامة
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <AdminIntegrationsSection
+                  key={`${integrationsStatus.stripeSecretMask}:${integrationsStatus.moyasarSecretMask}:${integrationsStatus.tabbySecretMask}:${integrationsStatus.metaPixelId}`}
+                  settingsForm={settingsForm}
+                  setSettingsForm={setSettingsForm}
+                  status={integrationsStatus}
+                  busy={busyId === "save-integrations"}
+                  onSaveIntegrations={async (integrations) => {
+                    await runAction(
+                      { action: "update_integrations", integrations },
+                      "تم حفظ مفاتيح الربط وبوابات الدفع وتطبيقها فوراً.",
+                      "save-integrations"
+                    );
+                  }}
+                />
+              )}
+            </div>
           )}
         </main>
       </div>

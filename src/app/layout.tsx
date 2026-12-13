@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { IBM_Plex_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { AffiliateTracker } from "@/components/AffiliateTracker";
+import { MetaPixelScript } from "@/components/analytics/MetaPixelScript";
+import { getPublicIntegrationsStatus } from "@/lib/integrations";
 import { getAppUrl } from "@/lib/supabase/config";
 import "./globals.css";
 
@@ -62,6 +65,11 @@ export const metadata: Metadata = {
   },
 };
 
+async function DynamicAnalyticsLoader() {
+  const status = await getPublicIntegrationsStatus();
+  return <MetaPixelScript pixelId={status.metaPixelId} />;
+}
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -75,6 +83,9 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-bg-canvas text-ink-primary font-sans antialiased selection:bg-ink-primary selection:text-white">
         <AffiliateTracker />
+        <Suspense fallback={null}>
+          <DynamicAnalyticsLoader />
+        </Suspense>
         {children}
       </body>
     </html>
