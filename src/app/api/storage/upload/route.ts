@@ -46,6 +46,38 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      bucket === "lesson-videos" &&
+      session.role !== "creator" &&
+      session.role !== "admin"
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "رفع الفيديوهات متاح للمدرب والأدمن فقط." },
+        { status: 403 }
+      );
+    }
+
+    const maxBytes = bucket === "lesson-videos" ? 500 * 1024 * 1024 : 20 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      return NextResponse.json(
+        { ok: false, error: "حجم الملف يتجاوز الحد الأقصى المسموح." },
+        { status: 400 }
+      );
+    }
+
+    const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
+    const blockedExts = new Set(["html", "htm", "svg", "js", "mjs", "exe", "bat", "sh"]);
+    if (
+      blockedExts.has(ext) ||
+      file.type.includes("html") ||
+      file.type.includes("svg")
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "نوع الملف غير مدعوم لأسباب أمنية." },
+        { status: 400 }
+      );
+    }
+
     const adminClient = getSupabaseServiceClient();
     if (!adminClient) {
       return NextResponse.json(
@@ -53,8 +85,6 @@ export async function POST(request: Request) {
         { status: 503 }
       );
     }
-
-    const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
     const safePath = `${session.user.id}/${Date.now().toString(36)}-${Math.random()
       .toString(36)
       .slice(2, 7)}.${ext}`;

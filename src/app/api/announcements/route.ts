@@ -67,8 +67,27 @@ export async function POST(request: Request) {
     if (!session) {
       return NextResponse.json({ ok: false }, { status: 401 });
     }
+    if (session.role !== "creator" && session.role !== "admin") {
+      return NextResponse.json(
+        { ok: false, error: "نشر الإعلانات متاح للمدرب والأدمن فقط." },
+        { status: 403 }
+      );
+    }
 
     const db = getSupabaseServiceClient() ?? session.supabase;
+    if (session.role !== "admin") {
+      const { data: courseOwner } = await db
+        .from("courses")
+        .select("creator_id")
+        .eq("id", body.courseId)
+        .maybeSingle();
+      if (!courseOwner || courseOwner.creator_id !== session.user.id) {
+        return NextResponse.json(
+          { ok: false, error: "غير مصرح بنشر إعلان لهذه الدورة." },
+          { status: 403 }
+        );
+      }
+    }
     const { data: profile } = await db
       .from("profiles")
       .select("full_name")

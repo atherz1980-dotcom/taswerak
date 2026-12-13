@@ -86,6 +86,30 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      if (session.role !== "admin") {
+        const { data: subRow } = await db
+          .from("lesson_submissions")
+          .select("course_id")
+          .eq("id", body.submissionId)
+          .maybeSingle();
+        if (!subRow) {
+          return NextResponse.json(
+            { ok: false, error: "التسليم غير موجود." },
+            { status: 404 }
+          );
+        }
+        const { data: owner } = await db
+          .from("courses")
+          .select("creator_id")
+          .eq("id", subRow.course_id)
+          .maybeSingle();
+        if (!owner || owner.creator_id !== session.user.id) {
+          return NextResponse.json(
+            { ok: false, error: "غير مصرح بمراجعة واجبات هذه الدورة." },
+            { status: 403 }
+          );
+        }
+      }
       const { error } = await db
         .from("lesson_submissions")
         .update({

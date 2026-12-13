@@ -39,34 +39,36 @@ export function CourseCard({
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-bg-surface shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-[var(--shadow-elevated)]">
       {/* صورة الغلاف + شارة النوع */}
-      <Link
-        href={`/courses/${course.slug}`}
-        className="relative block aspect-[16/10] w-full overflow-hidden bg-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary focus-visible:ring-inset"
-      >
-        <Image
-          src={course.cover_image}
-          alt={course.title}
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-        />
-        <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-3">
-          <span
-            className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium backdrop-blur-md ${PRODUCT_BADGE_STYLE[course.product_type]}`}
-          >
-            {getProductTypeLabel(course.product_type)}
-          </span>
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-zinc-900">
+        <Link
+          href={`/courses/${course.slug}`}
+          className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary focus-visible:ring-inset"
+        >
+          <Image
+            src={course.cover_image}
+            alt={course.title}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-3">
+            <span
+              className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium backdrop-blur-md ${PRODUCT_BADGE_STYLE[course.product_type]}`}
+            >
+              {getProductTypeLabel(course.product_type)}
+            </span>
 
-          <div className="flex items-center gap-1.5">
             {course.price === 0 && (
               <span className="inline-flex items-center rounded-full bg-emerald-500/90 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md">
                 مجاني
               </span>
             )}
-            <WishlistButton courseId={course.id} />
           </div>
+        </Link>
+        <div className="absolute left-3 bottom-3 z-10">
+          <WishlistButton courseId={course.id} />
         </div>
-      </Link>
+      </div>
 
       {/* جسم البطاقة */}
       <div className="flex flex-1 flex-col p-5">

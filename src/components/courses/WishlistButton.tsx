@@ -1,23 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "taswerak_wishlist_v1";
 
-function readInitialSaved(courseId: string): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return false;
-    const list = JSON.parse(raw) as string[];
-    return Array.isArray(list) && list.includes(courseId);
-  } catch {
-    return false;
-  }
-}
-
 export function WishlistButton({ courseId }: { courseId: string }) {
-  const [saved, setSaved] = useState<boolean>(() => readInitialSaved(courseId));
+  const [saved, setSaved] = useState<boolean>(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const list = JSON.parse(raw) as string[];
+        if (Array.isArray(list) && list.includes(courseId)) {
+          setSaved(true);
+        }
+      } catch {
+        // تجاهل
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [courseId]);
 
   async function toggle(e: React.MouseEvent) {
     e.preventDefault();

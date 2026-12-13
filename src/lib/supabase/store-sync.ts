@@ -202,10 +202,8 @@ export async function fetchStoreStateFromSupabase(): Promise<Partial<CreatorStor
     .eq("id", user.id)
     .maybeSingle();
 
-  const role =
-    myProfile?.role === "creator" || user.user_metadata?.role === "creator"
-      ? "creator"
-      : "student";
+  const effectiveRole = myProfile?.role ?? user.user_metadata?.role;
+  const role = effectiveRole === "creator" ? "creator" : "student";
 
   const [
     { data: creatorProfiles },

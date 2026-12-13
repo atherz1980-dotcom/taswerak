@@ -74,6 +74,38 @@ export async function POST(request: Request) {
       });
     }
 
+    // جلب الأسماء الرسمية من قاعدة البيانات لمنع تزييف بيانات الشهادة من العميل
+    const { data: courseRow } = await db
+      .from("courses")
+      .select("title, creator_id")
+      .eq("id", courseId)
+      .maybeSingle();
+
+    const [{ data: creatorProfile }, { data: studentProfile }] = await Promise.all([
+      courseRow?.creator_id
+        ? db
+            .from("profiles")
+            .select("full_name")
+            .eq("id", courseRow.creator_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      db
+        .from("profiles")
+        .select("full_name")
+        .eq("id", session.user.id)
+        .maybeSingle(),
+    ]);
+
+    const officialStudentName =
+      studentProfile?.full_name ||
+      studentName?.trim() ||
+      (session.user.user_metadata?.full_name as string) ||
+      "طالب تصويرك";
+    const officialCourseTitle =
+      courseRow?.title || courseTitle?.trim() || "دورة تدريبية على منصة تصويرك";
+    const officialCreatorName =
+      creatorProfile?.full_name || creatorName?.trim() || "مدرب تصويرك";
+
     const code = `TSW-${Date.now().toString(36).toUpperCase()}-${Math.random()
       .toString(36)
       .slice(2, 6)
@@ -82,13 +114,10 @@ export async function POST(request: Request) {
     const { error } = await db.from("certificates").insert({
       certificate_code: code,
       student_id: session.user.id,
-      student_name:
-        studentName?.trim() ||
-        (session.user.user_metadata?.full_name as string) ||
-        "طالب تصويرك",
+      student_name: officialStudentName,
       course_id: courseId,
-      course_title: courseTitle?.trim() || "دورة تدريبية على منصة تصويرك",
-      creator_name: creatorName?.trim() || "مدرب تصويرك",
+      course_title: officialCourseTitle,
+      creator_name: officialCreatorName,
     });
 
     if (error) throw error;

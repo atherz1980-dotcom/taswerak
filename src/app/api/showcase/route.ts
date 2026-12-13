@@ -58,6 +58,24 @@ export async function PATCH(request: Request) {
     }
 
     const db = getSupabaseServiceClient() ?? session.supabase;
+    if (session.role !== "admin") {
+      const { data: subRow } = await db
+        .from("lesson_submissions")
+        .select("course_id")
+        .eq("id", body.id)
+        .maybeSingle();
+      if (!subRow) {
+        return NextResponse.json({ ok: false }, { status: 404 });
+      }
+      const { data: owner } = await db
+        .from("courses")
+        .select("creator_id")
+        .eq("id", subRow.course_id)
+        .maybeSingle();
+      if (!owner || owner.creator_id !== session.user.id) {
+        return NextResponse.json({ ok: false, error: "غير مصرح." }, { status: 403 });
+      }
+    }
     await db
       .from("lesson_submissions")
       .update({ is_showcased: Boolean(body.isShowcased) })

@@ -2,10 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useCreatorDashboard } from "@/components/creator/CreatorStoreContext";
+import { NotificationBell } from "@/components/ui/NotificationBell";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { signOutCurrentUser } from "@/lib/supabase/client";
 import {
   BookOpenIcon,
   CheckCircleIcon,
@@ -93,6 +96,8 @@ function CreatorNavLinks({ onNavigate }: { onNavigate: () => void }) {
 }
 
 export function CreatorShell({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const isLiveSupabase = isSupabaseConfigured();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const {
     state,
@@ -213,7 +218,9 @@ export function CreatorShell({ children }: { children: React.ReactNode }) {
               <MenuIcon className="h-5 w-5" />
             </button>
             <div className="hidden sm:block">
-              <p className="text-xs text-ink-muted">بيئة إدارة المدرب (المرحلة 2)</p>
+              <p className="text-xs text-ink-muted">
+                {isLiveSupabase ? "لوحة تحكم المدرب" : "بيئة إدارة المدرب (الوضع التجريبي)"}
+              </p>
               <p className="text-sm font-semibold text-ink-primary">
                 متجر {activeCreator.full_name}
               </p>
@@ -221,37 +228,54 @@ export function CreatorShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* مبدّل الحساب التجريبي */}
-            <div className="flex items-center gap-2">
-              <label
-                htmlFor="creator-switcher"
-                className="hidden text-xs font-medium text-ink-muted md:inline"
-              >
-                حساب المدرب:
-              </label>
-              <select
-                id="creator-switcher"
-                value={state.activeCreatorId}
-                onChange={(e) => switchCreator(e.target.value)}
-                className="h-9 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs font-medium text-ink-primary focus:border-ink-primary focus:outline-none"
-              >
-                {state.instructors.map((inst) => (
-                  <option key={inst.id} value={inst.id}>
-                    {inst.full_name} (@{inst.username})
-                  </option>
-                ))}
-              </select>
-            </div>
+            <NotificationBell />
+            {!isLiveSupabase ? (
+              <>
+                {/* مبدّل الحساب التجريبي */}
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="creator-switcher"
+                    className="hidden text-xs font-medium text-ink-muted md:inline"
+                  >
+                    حساب المدرب:
+                  </label>
+                  <select
+                    id="creator-switcher"
+                    value={state.activeCreatorId}
+                    onChange={(e) => switchCreator(e.target.value)}
+                    className="h-9 rounded-xl border border-border-subtle bg-bg-canvas px-3 text-xs font-medium text-ink-primary focus:border-ink-primary focus:outline-none"
+                  >
+                    {state.instructors.map((inst) => (
+                      <option key={inst.id} value={inst.id}>
+                        {inst.full_name} (@{inst.username})
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <button
-              type="button"
-              onClick={resetDemoData}
-              title="استعادة البيانات التجريبية الافتراضية"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:bg-bg-subtle hover:text-ink-primary"
-            >
-              <RefreshIcon className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">استعادة البيانات</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={resetDemoData}
+                  title="استعادة البيانات التجريبية الافتراضية"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:bg-bg-subtle hover:text-ink-primary"
+                >
+                  <RefreshIcon className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">استعادة البيانات</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={async () => {
+                  await signOutCurrentUser();
+                  router.push("/login");
+                  router.refresh();
+                }}
+                className="inline-flex h-9 items-center rounded-xl border border-border-subtle bg-bg-surface px-3 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50"
+              >
+                تسجيل الخروج
+              </button>
+            )}
           </div>
         </header>
 

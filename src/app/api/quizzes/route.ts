@@ -57,7 +57,37 @@ export async function GET(request: Request) {
       latestAttempt = attempt ?? null;
     }
 
-    return NextResponse.json({ ok: true, quiz: quiz ?? null, latestAttempt });
+    let canSeeAnswers = false;
+    if (session) {
+      if (session.role === "admin") {
+        canSeeAnswers = true;
+      } else if (session.role === "creator") {
+        const { data: courseOwner } = await db
+          .from("courses")
+          .select("creator_id")
+          .eq("id", courseId)
+          .maybeSingle();
+        canSeeAnswers = courseOwner?.creator_id === session.user.id;
+      }
+    }
+
+    const sanitizedQuiz =
+      quiz && !canSeeAnswers
+        ? {
+            ...quiz,
+            questions: Array.isArray(quiz.questions)
+              ? (quiz.questions as QuizQuestion[]).map(
+                  ({ id, question, options }) => ({ id, question, options })
+                )
+              : [],
+          }
+        : quiz ?? null;
+
+    return NextResponse.json({
+      ok: true,
+      quiz: sanitizedQuiz,
+      latestAttempt,
+    });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "تعذر جلب الاختبار.";
@@ -103,6 +133,20 @@ export async function POST(request: Request) {
           { ok: false, error: "أدخل عنوان الاختبار وسؤالاً واحداً على الأقل." },
           { status: 400 }
         );
+      }
+
+      if (session.role !== "admin") {
+        const { data: courseOwner } = await db
+          .from("courses")
+          .select("creator_id")
+          .eq("id", body.courseId)
+          .maybeSingle();
+        if (!courseOwner || courseOwner.creator_id !== session.user.id) {
+          return NextResponse.json(
+            { ok: false, error: "غير مصرح بتعديل اختبار هذه الدورة." },
+            { status: 403 }
+          );
+        }
       }
 
       const { error } = await db.from("course_quizzes").upsert(

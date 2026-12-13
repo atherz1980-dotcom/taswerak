@@ -58,6 +58,31 @@ export async function POST(request: Request) {
       );
     }
 
+    const { data: courseRow } = await db
+      .from("courses")
+      .select("id, title, price, creator_id, status")
+      .eq("id", body.courseId)
+      .maybeSingle();
+
+    if (!courseRow || courseRow.status !== "published") {
+      return NextResponse.json(
+        { ok: false, error: "الدورة المطلوبة غير متاحة أو غير منشورة." },
+        { status: 404 }
+      );
+    }
+
+    const price = Number(courseRow.price ?? 0);
+    const isPrivilegedIssuer =
+      Boolean(session) &&
+      (session!.role === "admin" || session!.user.id === courseRow.creator_id);
+
+    if (price > 0 && !session) {
+      return NextResponse.json(
+        { ok: false, error: "يرجى تسجيل الدخول لإهداء دورة مدفوعة." },
+        { status: 401 }
+      );
+    }
+
     const { data, error } = await db
       .from("course_gifts")
       .insert({
@@ -78,6 +103,35 @@ export async function POST(request: Request) {
         { ok: false, error: error.message },
         { status: 500 }
       );
+    }
+
+    // للدورات المدفوعة المشتراة من غير المدرب/الأدمن: نُنشئ فاتورة معلّقة برقم الطلب giftCode
+    if (price > 0 && !isPrivilegedIssuer && session) {
+      await db.from("invoices").insert({
+        invoice_number: `GFT-${Date.now().toString(36).toUpperCase()}`,
+        order_id: giftCode,
+        course_id: courseRow.id,
+        course_title: `هدية: ${courseRow.title}`,
+        creator_id: courseRow.creator_id,
+        student_id: session.user.id,
+        buyer_name: body.buyerName?.trim() || "مهدي الدورة",
+        seller_business_name: "منصة تصويرك",
+        invoice_type: "one_time",
+        subtotal: price,
+        discount_amount: 0,
+        vat_rate: 0,
+        vat_amount: 0,
+        total_amount: price,
+        currency: "SAR",
+        payment_provider: "stripe",
+        payment_status: "pending",
+        issued_at: new Date().toISOString(),
+      });
+      return NextResponse.json({
+        ok: true,
+        requiresPaymentApproval: true,
+        gift: data,
+      });
     }
 
     return NextResponse.json({ ok: true, gift: data });
@@ -122,7 +176,7 @@ export async function PATCH(request: Request) {
     const db = getSupabaseServiceClient() ?? session.supabase;
     const { data: gift } = await db
       .from("course_gifts")
-      .select("id, course_id, status, buyer_name")
+      .select("id, course_id, buyer_id, status, buyer_name")
       .eq("gift_code", code)
       .maybeSingle();
 
@@ -139,10 +193,10 @@ export async function PATCH(request: Request) {
       );
     }
 
-    // جلب creator_id للدورة وإتمام تسجيل الطالب
+    // جلب بيانات الدورة والتحقق من السداد قبل تفعيل الهدية للدورات المدفوعة
     const { data: courseRow } = await db
       .from("courses")
-      .select("id, creator_id")
+      .select("id, creator_id, price")
       .eq("id", gift.course_id)
       .maybeSingle();
 
@@ -151,6 +205,37 @@ export async function PATCH(request: Request) {
         { ok: false, error: "الدورة المرتبطة بالهدية غير موجودة." },
         { status: 404 }
       );
+    }
+
+    if (Number(courseRow.price ?? 0) > 0) {
+      let authorizedGift = gift.buyer_id === courseRow.creator_id;
+      if (!authorizedGift && gift.buyer_id) {
+        const { data: buyerProfile } = await db
+          .from("profiles")
+          .select("role")
+          .eq("id", gift.buyer_id)
+          .maybeSingle();
+        if (buyerProfile?.role === "admin") {
+          authorizedGift = true;
+        }
+      }
+      if (!authorizedGift) {
+        const { data: giftInvoice } = await db
+          .from("invoices")
+          .select("payment_status")
+          .eq("order_id", code)
+          .maybeSingle();
+        if (giftInvoice?.payment_status !== "paid") {
+          return NextResponse.json(
+            {
+              ok: false,
+              error:
+                "هذا الكود بانتظار تأكيد دفع فاتورة الهدية من الإدارة قبل التفعيل.",
+            },
+            { status: 402 }
+          );
+        }
+      }
     }
 
     const { error: enrollError } = await db.from("enrollments").upsert(

@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
+import type { Coupon, Course, Instructor } from "@/types";
+import { buildOrderPricing } from "@/lib/stripe";
 import { getAppUrl } from "@/lib/supabase/config";
-import { getServerAuthSession } from "@/lib/supabase/server";
+import {
+  getServerAuthSession,
+  getSupabaseServiceClient,
+} from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   try {
@@ -25,13 +30,66 @@ export async function POST(request: Request) {
       );
     }
 
-    const { amountSar, title, buyerName, buyerPhone } =
+    const { courseId, courseSlug, couponCode, buyerName, buyerPhone } =
       (await request.json()) as {
-        amountSar: number;
-        title: string;
+        courseId?: string;
+        courseSlug?: string;
+        couponCode?: string;
         buyerName?: string;
         buyerPhone?: string;
       };
+
+    if (!courseId && !courseSlug) {
+      return NextResponse.json(
+        { ok: false, error: "معرّف الدورة مطلوب." },
+        { status: 400 }
+      );
+    }
+
+    const db = getSupabaseServiceClient() ?? session.supabase;
+    const query = db.from("courses").select("*").eq("status", "published");
+    const { data: courseRow } = courseId
+      ? await query.eq("id", courseId).maybeSingle()
+      : await query.eq("slug", courseSlug!).maybeSingle();
+
+    if (!courseRow) {
+      return NextResponse.json(
+        { ok: false, error: "الدورة غير متاحة أو غير منشورة." },
+        { status: 404 }
+      );
+    }
+
+    const course = courseRow as unknown as Course;
+    const { data: creatorRow } = await db
+      .from("profiles")
+      .select("*")
+      .eq("id", course.creator_id)
+      .maybeSingle();
+
+    let validCoupon: Coupon | null = null;
+    if (couponCode?.trim()) {
+      const { data: cpn } = await db
+        .from("coupons")
+        .select("*")
+        .eq("creator_id", course.creator_id)
+        .eq("code", couponCode.trim().toUpperCase())
+        .eq("is_active", true)
+        .maybeSingle();
+      if (cpn) validCoupon = cpn as unknown as Coupon;
+    }
+
+    const pricing = buildOrderPricing({
+      course,
+      instructor: creatorRow as unknown as Instructor | undefined,
+      coupon: validCoupon,
+    });
+
+    if (pricing.total <= 0) {
+      return NextResponse.json(
+        { ok: false, error: "هذا العرض مجاني ولا يتطلب دفعاً." },
+        { status: 400 }
+      );
+    }
 
     const appUrl = getAppUrl();
     const res = await fetch("https://api.tabby.ai/api/v2/checkout", {
@@ -42,9 +100,9 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         payment: {
-          amount: Number(amountSar).toFixed(2),
+          amount: pricing.total.toFixed(2),
           currency: "SAR",
-          description: title || "دورة على منصة تصويرك",
+          description: course.title,
           buyer: {
             phone: buyerPhone || "+966500000000",
             email: session.user.email || "student@taswerak.com",
@@ -55,8 +113,8 @@ export async function POST(request: Request) {
         merchant_code: merchantCode,
         merchant_urls: {
           success: `${appUrl}/dashboard/student/courses`,
-          cancel: appUrl,
-          failure: appUrl,
+          cancel: `${appUrl}/courses/${encodeURIComponent(course.slug)}`,
+          failure: `${appUrl}/courses/${encodeURIComponent(course.slug)}`,
         },
       }),
     });

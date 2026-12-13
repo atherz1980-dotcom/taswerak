@@ -198,7 +198,12 @@ export async function POST(request: Request) {
             .update({ status: "active" })
             .eq("student_id", invoice.student_id)
             .eq("creator_id", invoice.creator_id);
-        } else if (invoice.course_id && invoice.student_id && invoice.creator_id) {
+        } else if (
+          invoice.course_id &&
+          invoice.student_id &&
+          invoice.creator_id &&
+          !String(invoice.order_id ?? "").startsWith("GIFT-")
+        ) {
           await db.from("enrollments").upsert(
             {
               student_id: invoice.student_id,

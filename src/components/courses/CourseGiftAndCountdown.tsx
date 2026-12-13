@@ -82,7 +82,11 @@ export function CourseGiftModalButton({
       const data = await res.json();
       if (data.ok && data.gift?.gift_code) {
         setCreatedCode(data.gift.gift_code);
-        setResultMsg("تم إنشاء كود الهدية بنجاح! شاركه مع صديقك.");
+        setResultMsg(
+          data.requiresPaymentApproval
+            ? "تم إنشاء كود الهدية وإصدار فاتورة معلّقة. يمكن للمستلم تفعيل الكود فور اعتماد السداد."
+            : "تم إنشاء كود الهدية بنجاح! شاركه مع صديقك."
+        );
       } else {
         setResultMsg(data.error ?? "تعذر إنشاء الهدية.");
       }

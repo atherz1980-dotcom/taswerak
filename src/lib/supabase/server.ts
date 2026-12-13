@@ -94,10 +94,11 @@ export async function getServerAuthSession(): Promise<ServerAuthSession | null> 
       .eq("id", user.id)
       .maybeSingle();
 
+    const effectiveRole = profile?.role ?? user.user_metadata?.role;
     const role =
-      profile?.role === "admin"
+      effectiveRole === "admin" && profile?.role === "admin"
         ? "admin"
-        : profile?.role === "creator" || user.user_metadata?.role === "creator"
+        : effectiveRole === "creator"
           ? "creator"
           : "student";
 

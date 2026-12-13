@@ -17,11 +17,21 @@ export async function GET(request: Request) {
     }
 
     const session = await getServerAuthSession();
-    if (!session) {
+    if (!session || (session.role !== "creator" && session.role !== "admin")) {
       return NextResponse.json({ ok: true, collaborators: [] });
     }
 
     const db = getSupabaseServiceClient() ?? session.supabase;
+    if (session.role !== "admin") {
+      const { data: owner } = await db
+        .from("courses")
+        .select("creator_id")
+        .eq("id", courseId)
+        .maybeSingle();
+      if (!owner || owner.creator_id !== session.user.id) {
+        return NextResponse.json({ ok: false, collaborators: [] }, { status: 403 });
+      }
+    }
     const { data } = await db
       .from("course_collaborators")
       .select("id, course_id, collaborator_email, role, status, created_at")
@@ -68,8 +78,27 @@ export async function POST(request: Request) {
     if (!session) {
       return NextResponse.json({ ok: false }, { status: 401 });
     }
+    if (session.role !== "creator" && session.role !== "admin") {
+      return NextResponse.json(
+        { ok: false, error: "إدارة الفريق متاحة للمدرب والأدمن فقط." },
+        { status: 403 }
+      );
+    }
 
     const db = getSupabaseServiceClient() ?? session.supabase;
+    if (session.role !== "admin") {
+      const { data: owner } = await db
+        .from("courses")
+        .select("creator_id")
+        .eq("id", body.courseId)
+        .maybeSingle();
+      if (!owner || owner.creator_id !== session.user.id) {
+        return NextResponse.json(
+          { ok: false, error: "غير مصرح بإضافة مساعدين لهذه الدورة." },
+          { status: 403 }
+        );
+      }
+    }
     const { data, error } = await db
       .from("course_collaborators")
       .upsert(
@@ -119,13 +148,19 @@ export async function DELETE(request: Request) {
     if (!session) {
       return NextResponse.json({ ok: false }, { status: 401 });
     }
+    if (session.role !== "creator" && session.role !== "admin") {
+      return NextResponse.json(
+        { ok: false, error: "إدارة الفريق متاحة للمدرب والأدمن فقط." },
+        { status: 403 }
+      );
+    }
 
     const db = getSupabaseServiceClient() ?? session.supabase;
-    await db
-      .from("course_collaborators")
-      .delete()
-      .eq("id", id)
-      .eq("creator_id", session.user.id);
+    let query = db.from("course_collaborators").delete().eq("id", id);
+    if (session.role !== "admin") {
+      query = query.eq("creator_id", session.user.id);
+    }
+    await query;
 
     return NextResponse.json({ ok: true });
   } catch {

@@ -253,7 +253,10 @@ export async function POST(request: Request) {
     let instructor: Instructor | undefined;
 
     if (supabaseAdmin) {
-      const query = supabaseAdmin.from("courses").select("*");
+      const query = supabaseAdmin
+        .from("courses")
+        .select("*")
+        .eq("status", "published");
       const { data: courseRow } = courseId
         ? await query.eq("id", courseId).maybeSingle()
         : await query.eq("slug", courseSlug!).maybeSingle();
@@ -472,6 +475,13 @@ export async function POST(request: Request) {
         },
         { onConflict: "student_id,course_id" }
       );
+
+      if (validCoupon?.id) {
+        await supabaseAdmin
+          .from("coupons")
+          .update({ used_count: (validCoupon.used_count ?? 0) + 1 })
+          .eq("id", validCoupon.id);
+      }
 
       // تتبع عمولة التسويق بالعمولة (Affiliate) إن وُجد كود إحالة
       if (pricing.total > 0) {

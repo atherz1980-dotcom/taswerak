@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
+import type { Coupon, Course, Instructor } from "@/types";
+import { buildOrderPricing } from "@/lib/stripe";
 import { getAppUrl } from "@/lib/supabase/config";
-import { getServerAuthSession } from "@/lib/supabase/server";
+import {
+  getServerAuthSession,
+  getSupabaseServiceClient,
+} from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   try {
@@ -24,13 +29,65 @@ export async function POST(request: Request) {
       );
     }
 
-    const { amountSar, description, courseSlug } = (await request.json()) as {
-      amountSar: number;
-      description: string;
+    const { courseId, courseSlug, couponCode } = (await request.json()) as {
+      courseId?: string;
       courseSlug?: string;
+      couponCode?: string;
     };
 
-    const amountHalalas = Math.max(100, Math.round(Number(amountSar) * 100));
+    if (!courseId && !courseSlug) {
+      return NextResponse.json(
+        { ok: false, error: "معرّف الدورة مطلوب." },
+        { status: 400 }
+      );
+    }
+
+    const db = getSupabaseServiceClient() ?? session.supabase;
+    const query = db.from("courses").select("*").eq("status", "published");
+    const { data: courseRow } = courseId
+      ? await query.eq("id", courseId).maybeSingle()
+      : await query.eq("slug", courseSlug!).maybeSingle();
+
+    if (!courseRow) {
+      return NextResponse.json(
+        { ok: false, error: "الدورة غير متاحة أو غير منشورة." },
+        { status: 404 }
+      );
+    }
+
+    const course = courseRow as unknown as Course;
+    const { data: creatorRow } = await db
+      .from("profiles")
+      .select("*")
+      .eq("id", course.creator_id)
+      .maybeSingle();
+
+    let validCoupon: Coupon | null = null;
+    if (couponCode?.trim()) {
+      const { data: cpn } = await db
+        .from("coupons")
+        .select("*")
+        .eq("creator_id", course.creator_id)
+        .eq("code", couponCode.trim().toUpperCase())
+        .eq("is_active", true)
+        .maybeSingle();
+      if (cpn) validCoupon = cpn as unknown as Coupon;
+    }
+
+    const pricing = buildOrderPricing({
+      course,
+      instructor: creatorRow as unknown as Instructor | undefined,
+      coupon: validCoupon,
+    });
+
+    if (pricing.total <= 0) {
+      return NextResponse.json(
+        { ok: false, error: "هذا العرض مجاني ولا يتطلب دفعاً." },
+        { status: 400 }
+      );
+    }
+
+    const amountHalalas = Math.max(100, Math.round(pricing.total * 100));
     const appUrl = getAppUrl();
 
     const auth = Buffer.from(`${secretKey}:`).toString("base64");
@@ -43,13 +100,13 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         amount: amountHalalas,
         currency: "SAR",
-        description: description || "طلب على منصة تصويرك",
+        description: course.title,
         callback_url: `${appUrl}/dashboard/student/courses`,
-        back_url: courseSlug
-          ? `${appUrl}/courses/${encodeURIComponent(courseSlug)}`
-          : appUrl,
+        back_url: `${appUrl}/courses/${encodeURIComponent(course.slug)}`,
         metadata: {
           student_id: session.user.id,
+          course_id: course.id,
+          creator_id: course.creator_id,
         },
       }),
     });
