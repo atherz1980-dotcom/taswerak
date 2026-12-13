@@ -53,6 +53,9 @@ export async function PATCH(request: Request) {
     if (!session) {
       return NextResponse.json({ ok: false }, { status: 401 });
     }
+    if (session.role !== "creator" && session.role !== "admin") {
+      return NextResponse.json({ ok: false, error: "غير مصرح." }, { status: 403 });
+    }
 
     const db = getSupabaseServiceClient() ?? session.supabase;
     await db
