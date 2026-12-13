@@ -65,6 +65,15 @@ export async function GET() {
         affiliateReferrals: [],
         courseBundles: [],
         stripeServerConfigured: isStripeConfigured(),
+      gatewaysConfigured: {
+        stripe: isStripeConfigured(),
+        moyasar: Boolean(
+          process.env.MOYASAR_SECRET_KEY ||
+            process.env.NEXT_PUBLIC_MOYASAR_PUBLISHABLE_KEY
+        ),
+        tabby: Boolean(process.env.TABBY_SECRET_KEY),
+        metaPixel: Boolean(process.env.NEXT_PUBLIC_META_PIXEL_ID),
+      },
       });
     }
 
@@ -153,6 +162,15 @@ export async function GET() {
       affiliateReferrals: affRefsRes.data ?? [],
       courseBundles: bundlesRes.data ?? [],
       stripeServerConfigured: isStripeConfigured(),
+      gatewaysConfigured: {
+        stripe: isStripeConfigured(),
+        moyasar: Boolean(
+          process.env.MOYASAR_SECRET_KEY ||
+            process.env.NEXT_PUBLIC_MOYASAR_PUBLISHABLE_KEY
+        ),
+        tabby: Boolean(process.env.TABBY_SECRET_KEY),
+        metaPixel: Boolean(process.env.NEXT_PUBLIC_META_PIXEL_ID),
+      },
     });
   } catch (err) {
     const message =

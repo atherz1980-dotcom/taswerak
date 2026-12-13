@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
-import { formatPriceSAR } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 import { signOutCurrentUser } from "@/lib/supabase/client";
 import type { CreatorPayout, PlatformSettings } from "@/types";
 import {
@@ -151,6 +151,12 @@ interface AdminOverviewResponse {
     status: "pending" | "approved" | "paid";
   }[];
   stripeServerConfigured?: boolean;
+  gatewaysConfigured?: {
+    stripe: boolean;
+    moyasar: boolean;
+    tabby: boolean;
+    metaPixel: boolean;
+  };
 }
 
 const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboardIcon }[] = [
@@ -160,7 +166,7 @@ const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboardIcon
   { id: "billing", label: "المالية والفواتير", icon: ReceiptIcon },
   { id: "payouts", label: "توزيع النسب والمستحقات", icon: CreditCardIcon },
   { id: "access", label: "التسجيلات والاشتراكات", icon: RepeatIcon },
-  { id: "settings", label: "إعدادات الموقع وStripe", icon: SettingsIcon },
+  { id: "settings", label: "إعدادات الموقع وبوابات الدفع", icon: SettingsIcon },
 ];
 
 export function AdminDashboardClient() {
@@ -188,6 +194,12 @@ export function AdminDashboardClient() {
     NonNullable<AdminOverviewResponse["affiliateReferrals"]>
   >([]);
   const [stripeServerConfigured, setStripeServerConfigured] = useState(false);
+  const [gatewaysConfigured, setGatewaysConfigured] = useState({
+    stripe: false,
+    moyasar: false,
+    tabby: false,
+    metaPixel: false,
+  });
   const [settingsForm, setSettingsForm] = useState<PlatformSettings>({
     id: 1,
     site_name: "تصويرك",
@@ -271,6 +283,9 @@ export function AdminDashboardClient() {
       setAffiliateLinks(data.affiliateLinks ?? []);
       setAffiliateReferrals(data.affiliateReferrals ?? []);
       setStripeServerConfigured(Boolean(data.stripeServerConfigured));
+      if (data.gatewaysConfigured) {
+        setGatewaysConfigured(data.gatewaysConfigured);
+      }
       if (data.platformSettings) {
         setSettingsForm(data.platformSettings);
       }
@@ -665,7 +680,7 @@ export function AdminDashboardClient() {
                 <div className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
                   <p className="text-xs text-ink-muted">إجمالي الإيرادات المدفوعة</p>
                   <p className="mt-2 text-2xl font-bold text-ink-primary tabular-nums">
-                    {formatPriceSAR(stats.totalRevenue)}
+                    {formatCurrency(stats.totalRevenue)}
                   </p>
                   <p className="mt-1 text-[11px] text-emerald-700">
                     {invoices.filter((i) => i.payment_status === "paid").length} فاتورة مدفوعة
@@ -739,7 +754,7 @@ export function AdminDashboardClient() {
                             <td className="py-3 font-medium">{inv.buyer_name}</td>
                             <td className="py-3">{inv.course_title}</td>
                             <td className="py-3 font-semibold tabular-nums">
-                              {formatPriceSAR(inv.total_amount)}
+                              {formatCurrency(inv.total_amount)}
                             </td>
                             <td className="py-3">
                               <button
@@ -1150,7 +1165,7 @@ export function AdminDashboardClient() {
                             {creator?.full_name ?? "—"}
                           </td>
                           <td className="py-3 font-semibold tabular-nums">
-                            {formatPriceSAR(c.price)}
+                            {formatCurrency(c.price)}
                           </td>
                           <td className="py-3">
                             <select
@@ -1500,7 +1515,7 @@ export function AdminDashboardClient() {
                         <td className="py-3 font-medium">{inv.buyer_name}</td>
                         <td className="py-3">{inv.course_title}</td>
                         <td className="py-3 font-semibold tabular-nums">
-                          {formatPriceSAR(inv.total_amount)}
+                          {formatCurrency(inv.total_amount)}
                         </td>
                         <td className="py-3">
                           <select
@@ -1678,7 +1693,7 @@ export function AdminDashboardClient() {
                             </p>
                             <p className="text-ink-muted">
                               {sub.interval === "annual" ? "سنوي" : "شهري"} •{" "}
-                              {formatPriceSAR(sub.price_paid)}
+                              {formatCurrency(sub.price_paid)}
                             </p>
                           </div>
                           <select
@@ -1724,7 +1739,7 @@ export function AdminDashboardClient() {
                             <p className="text-ink-muted">
                               {cpn.discount_type === "percentage"
                                 ? `${cpn.discount_value}%`
-                                : formatPriceSAR(cpn.discount_value)}{" "}
+                                : formatCurrency(cpn.discount_value)}{" "}
                               • استُخدم {cpn.used_count} مرة
                             </p>
                           </div>
@@ -1820,19 +1835,19 @@ export function AdminDashboardClient() {
                             <tr key={creator.id}>
                               <td className="py-3 font-semibold">{creator.full_name}</td>
                               <td className="py-3 tabular-nums">
-                                {formatPriceSAR(gross)}
+                                {formatCurrency(gross)}
                               </td>
                               <td className="py-3 text-indigo-700 tabular-nums">
-                                {formatPriceSAR(commission)}
+                                {formatCurrency(commission)}
                               </td>
                               <td className="py-3 text-emerald-700 font-semibold tabular-nums">
-                                {formatPriceSAR(net)}
+                                {formatCurrency(net)}
                               </td>
                               <td className="py-3 tabular-nums">
-                                {formatPriceSAR(paidOut)}
+                                {formatCurrency(paidOut)}
                               </td>
                               <td className="py-3 font-bold tabular-nums">
-                                {formatPriceSAR(remaining)}
+                                {formatCurrency(remaining)}
                               </td>
                             </tr>
                           );
@@ -1931,7 +1946,7 @@ export function AdminDashboardClient() {
                           </p>
                           <p className="text-ink-muted">
                             {aff.conversions_count} إحالة • إجمالي العمولات:{" "}
-                            {formatPriceSAR(Number(aff.total_earned ?? 0))}
+                            {formatCurrency(Number(aff.total_earned ?? 0))}
                           </p>
                         </div>
                         <button
@@ -1972,7 +1987,7 @@ export function AdminDashboardClient() {
                       >
                         <span>
                           {refItem.buyer_name} • عمولة{" "}
-                          <strong>{formatPriceSAR(refItem.commission_amount)}</strong>
+                          <strong>{formatCurrency(refItem.commission_amount)}</strong>
                         </span>
                         <select
                           value={refItem.status}
@@ -2214,6 +2229,78 @@ export function AdminDashboardClient() {
                     />
                     <span>تفعيل شريط وضع الصيانة على الموقع الحي</span>
                   </label>
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-ink-primary">
+                    بوابات الدفع الخليجية والتتبع (Moyasar • Tabby • Meta Pixel)
+                  </h2>
+                  <p className="mt-0.5 text-xs text-ink-secondary">
+                    حالة الربط الفعلية للمفاتيح السرية المخزنة في متغيرات البيئة (Hostinger hPanel).
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl border border-border-subtle bg-bg-canvas p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-ink-primary">
+                        ميسّر (Moyasar)
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                          gatewaysConfigured.moyasar
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-amber-50 text-amber-800"
+                        }`}
+                      >
+                        {gatewaysConfigured.moyasar ? "مفعّل" : "غير مضبوط"}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 font-mono text-[10px] text-ink-muted" dir="ltr">
+                      MOYASAR_SECRET_KEY
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-border-subtle bg-bg-canvas p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-ink-primary">
+                        تابي (Tabby 4 دفعات)
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                          gatewaysConfigured.tabby
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-amber-50 text-amber-800"
+                        }`}
+                      >
+                        {gatewaysConfigured.tabby ? "مفعّل" : "غير مضبوط"}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 font-mono text-[10px] text-ink-muted" dir="ltr">
+                      TABBY_SECRET_KEY
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-border-subtle bg-bg-canvas p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-ink-primary">
+                        Meta Pixel (التتبع)
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                          gatewaysConfigured.metaPixel
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-amber-50 text-amber-800"
+                        }`}
+                      >
+                        {gatewaysConfigured.metaPixel ? "مفعّل" : "غير مضبوط"}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 font-mono text-[10px] text-ink-muted" dir="ltr">
+                      NEXT_PUBLIC_META_PIXEL_ID
+                    </p>
+                  </div>
                 </div>
               </section>
 
