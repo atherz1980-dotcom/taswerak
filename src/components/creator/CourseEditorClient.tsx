@@ -17,7 +17,6 @@ import {
   PRODUCT_TYPE_LABELS,
   calculatePricingBreakdown,
   formatCurrency,
-  formatPrice,
   getCourseStatusMeta,
 } from "@/lib/format";
 import {

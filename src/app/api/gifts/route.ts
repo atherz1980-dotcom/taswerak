@@ -139,16 +139,38 @@ export async function PATCH(request: Request) {
       );
     }
 
-    // تسجيل الطالب في الدورة وتحديث حالة الهدية
-    await db.from("enrollments").upsert(
+    // جلب creator_id للدورة وإتمام تسجيل الطالب
+    const { data: courseRow } = await db
+      .from("courses")
+      .select("id, creator_id")
+      .eq("id", gift.course_id)
+      .maybeSingle();
+
+    if (!courseRow) {
+      return NextResponse.json(
+        { ok: false, error: "الدورة المرتبطة بالهدية غير موجودة." },
+        { status: 404 }
+      );
+    }
+
+    const { error: enrollError } = await db.from("enrollments").upsert(
       {
         student_id: session.user.id,
         course_id: gift.course_id,
+        creator_id: courseRow.creator_id,
         status: "active",
-        completed_lesson_ids: [],
+        payment_status: "paid",
+        paid_amount: 0,
       },
       { onConflict: "student_id,course_id" }
     );
+
+    if (enrollError) {
+      return NextResponse.json(
+        { ok: false, error: `تعذر تسجيل الدورة: ${enrollError.message}` },
+        { status: 500 }
+      );
+    }
 
     await db
       .from("course_gifts")

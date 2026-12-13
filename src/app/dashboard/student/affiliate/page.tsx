@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { formatArabicDate, formatPriceSAR } from "@/lib/format";
+import { formatArabicDate, formatCurrency } from "@/lib/format";
 import { CheckIcon, SparklesIcon } from "@/components/ui/Icons";
 
 interface AffiliateLinkRow {
@@ -175,7 +175,7 @@ export default function StudentAffiliatePage() {
             <div className="rounded-2xl border border-border-subtle bg-bg-surface p-5">
               <p className="text-xs text-ink-muted">إجمالي العمولات</p>
               <p className="mt-2 text-2xl font-extrabold text-emerald-700 tabular-nums">
-                {formatPriceSAR(Number(link.total_earned ?? 0))}
+                {formatCurrency(Number(link.total_earned ?? 0))}
               </p>
             </div>
           </div>
@@ -234,10 +234,10 @@ export default function StudentAffiliatePage() {
                       <tr key={r.id}>
                         <td className="py-2.5 font-medium">{r.buyer_name}</td>
                         <td className="py-2.5 tabular-nums">
-                          {formatPriceSAR(r.order_amount)}
+                          {formatCurrency(r.order_amount)}
                         </td>
                         <td className="py-2.5 font-bold text-emerald-700 tabular-nums">
-                          {formatPriceSAR(r.commission_amount)}
+                          {formatCurrency(r.commission_amount)}
                         </td>
                         <td className="py-2.5">
                           {r.status === "paid"

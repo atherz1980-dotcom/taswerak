@@ -216,10 +216,17 @@ export function CourseEnrollmentCard({
   return (
     <aside className="rounded-2xl border border-border-subtle bg-bg-surface p-6 shadow-[var(--shadow-card)]">
       <div className="flex items-baseline justify-between gap-3">
-        <div className="flex items-baseline gap-2.5 tabular-nums">
+        <div className="flex flex-wrap items-baseline gap-2.5 tabular-nums">
           <span className="text-3xl font-bold text-ink-primary">
-            {formatPrice(breakdown.total)}
+            {currency === "SAR"
+              ? formatPrice(breakdown.total)
+              : formatConvertedPrice(breakdown.total, currency)}
           </span>
+          {currency !== "SAR" && (
+            <span className="text-xs font-medium text-ink-muted">
+              ({formatPrice(breakdown.total)})
+            </span>
+          )}
           {course.compare_at_price && course.compare_at_price > course.price && (
             <span className="text-sm text-ink-muted line-through">
               {formatPrice(course.compare_at_price)}
