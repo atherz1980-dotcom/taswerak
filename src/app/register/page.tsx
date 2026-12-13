@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { signUpWithRole } from "@/lib/supabase/client";
@@ -16,7 +16,6 @@ import {
 type RegisterRole = "creator" | "student";
 
 function RegisterFormContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const initialRole: RegisterRole =
     searchParams.get("role") === "creator" ? "creator" : "student";
@@ -77,7 +76,7 @@ function RegisterFormContent() {
     }
 
     if (result.mode === "supabase" && !result.requiresEmailConfirmation) {
-      router.push(
+      window.location.assign(
         role === "creator" ? "/dashboard/creator" : "/dashboard/student"
       );
       return;

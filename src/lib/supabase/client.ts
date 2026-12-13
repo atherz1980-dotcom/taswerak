@@ -32,6 +32,29 @@ export function syncSessionCookies(
   }
 }
 
+export async function syncSessionCookiesServer(
+  session: { access_token?: string; refresh_token?: string } | null
+) {
+  syncSessionCookies(session);
+  if (typeof window === "undefined") return;
+  try {
+    if (!session?.access_token) {
+      await fetch("/api/auth/session", { method: "DELETE" });
+    } else {
+      await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          access_token: session.access_token,
+          refresh_token: session.refresh_token,
+        }),
+      });
+    }
+  } catch {
+    // تجاهل أخطاء الشبكة العابرة
+  }
+}
+
 /**
  * عميل Supabase للمتصفح (يرجع null بأمان إذا لم تُضبط مفاتيح البيئة)
  */
@@ -48,8 +71,17 @@ export function getSupabaseBrowserClient(): SupabaseClient | null {
   });
 
   if (typeof window !== "undefined") {
-    browserClient.auth.onAuthStateChange((_event, session) => {
-      syncSessionCookies(session);
+    browserClient.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        void syncSessionCookiesServer(null);
+      } else if (
+        session?.access_token &&
+        (event === "SIGNED_IN" ||
+          event === "TOKEN_REFRESHED" ||
+          event === "USER_UPDATED")
+      ) {
+        void syncSessionCookiesServer(session);
+      }
     });
   }
 
@@ -82,7 +114,7 @@ export async function signInWithEmail(params: {
     return { ok: false, mode: "supabase", error: error.message };
   }
 
-  syncSessionCookies(data.session);
+  await syncSessionCookiesServer(data.session);
 
   let role: "creator" | "student" | "admin" =
     data.user?.user_metadata?.role === "creator" ? "creator" : "student";
@@ -132,7 +164,7 @@ export async function signUpWithRole(params: {
   }
 
   if (data.session) {
-    syncSessionCookies(data.session);
+    await syncSessionCookiesServer(data.session);
   }
 
   return {
@@ -145,7 +177,7 @@ export async function signUpWithRole(params: {
 
 export async function signOutCurrentUser(): Promise<void> {
   const client = getSupabaseBrowserClient();
-  syncSessionCookies(null);
+  await syncSessionCookiesServer(null);
   if (!client) return;
   await client.auth.signOut();
 }
