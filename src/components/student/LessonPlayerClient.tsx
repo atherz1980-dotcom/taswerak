@@ -29,6 +29,37 @@ import {
   ShieldCheckIcon,
 } from "@/components/ui/Icons";
 
+function toEmbedVideoUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.replace(/^www\./, "");
+    if (host === "youtu.be") {
+      const id = parsed.pathname.split("/").filter(Boolean)[0];
+      if (id) return `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1`;
+    }
+    if (host === "youtube.com" || host === "m.youtube.com") {
+      if (parsed.pathname.startsWith("/embed/")) {
+        return rawUrl;
+      }
+      if (parsed.pathname.startsWith("/shorts/")) {
+        const id = parsed.pathname.split("/")[2];
+        if (id) return `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1`;
+      }
+      const v = parsed.searchParams.get("v");
+      if (v) return `https://www.youtube.com/embed/${v}?rel=0&modestbranding=1`;
+    }
+    if (host === "vimeo.com") {
+      const id = parsed.pathname.split("/").filter(Boolean)[0];
+      if (id && /^\d+$/.test(id)) {
+        return `https://player.vimeo.com/video/${id}`;
+      }
+    }
+  } catch {
+    return rawUrl;
+  }
+  return rawUrl;
+}
+
 export function LessonPlayerClient({ courseId }: { courseId: string }) {
   const {
     studentEnrollments,
@@ -514,7 +545,7 @@ function ActiveLessonWorkspace({
                   activeLesson.video_url.includes("youtu.be") ||
                   activeLesson.video_url.includes("vimeo.com") ? (
                     <iframe
-                      src={activeLesson.video_url}
+                      src={toEmbedVideoUrl(activeLesson.video_url)}
                       title={activeLesson.title}
                       className="h-full w-full border-0"
                       allow="autoplay; fullscreen; picture-in-picture"
