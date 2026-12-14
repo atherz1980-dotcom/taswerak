@@ -164,6 +164,7 @@ function CourseEditorInner({
   );
   const [category, setCategory] = useState<Category>(course.category);
   const [level, setLevel] = useState<Course["level"]>(course.level);
+  const [coverImage, setCoverImage] = useState(course.cover_image);
   const [durationLabel, setDurationLabel] = useState(course.duration_label);
   const [outcomesText, setOutcomesText] = useState(course.outcomes.join("\n"));
 
@@ -221,6 +222,7 @@ function CourseEditorInner({
       product_type: productType,
       category,
       level,
+      cover_image: coverImage.trim() || course.cover_image,
       duration_label: durationLabel.trim(),
       outcomes: outcomesText
         .split("\n")
@@ -538,6 +540,43 @@ function CourseEditorInner({
                 <option value="متوسط">متوسط</option>
                 <option value="متقدم">متقدم</option>
               </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="edit-cover-image"
+                  className="block text-sm font-medium text-ink-primary"
+                >
+                  الصورة المميزة / غلاف الدورة
+                </label>
+                <StorageUploadButton
+                  bucket="course-covers"
+                  accept="image/png,image/jpeg,image/webp"
+                  label="رفع صورة جديدة من الجهاز"
+                  onUploaded={(url) => setCoverImage(url)}
+                />
+              </div>
+              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-center">
+                <input
+                  id="edit-cover-image"
+                  type="text"
+                  dir="ltr"
+                  value={coverImage}
+                  onChange={(e) => setCoverImage(e.target.value)}
+                  placeholder="https://..."
+                  className="h-11 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3.5 font-mono text-xs sm:col-span-2"
+                />
+                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border-subtle bg-zinc-900">
+                  <Image
+                    src={coverImage || "/images/course-lighting.svg"}
+                    alt={title}
+                    fill
+                    sizes="220px"
+                    className="object-cover"
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="sm:col-span-2">

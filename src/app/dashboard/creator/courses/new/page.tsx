@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Category, Course, CourseStatus, ProductType } from "@/types";
 import { useCreatorDashboard } from "@/components/creator/CreatorStoreContext";
+import { StorageUploadButton } from "@/components/ui/StorageUploadButton";
 import {
   CATEGORY_LABELS,
   PRODUCT_TYPE_LABELS,
@@ -509,9 +510,55 @@ export default function NewCreatorCoursePage() {
             {productType === "recorded_course" ? "2." : "3."} صورة الغلاف والتسعير
           </h2>
 
-          <div className="mt-4">
+          <div className="mt-4 space-y-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-bg-canvas p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-ink-primary">
+                  رفع صورة غلاف مميزة خاصة بالدورة (JPG / PNG / WebP)
+                </p>
+                <p className="text-[11px] text-ink-muted">
+                  المقاس الموصى به 16:10 (مثل 1280×800). يمكنك الرفع مباشرة من جهازك أو لصق رابط صورة.
+                </p>
+              </div>
+              <StorageUploadButton
+                bucket="course-covers"
+                accept="image/png,image/jpeg,image/webp"
+                label="رفع صورة من الجهاز"
+                onUploaded={(url) => setCoverImage(url)}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-center">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="new-cover-url"
+                  className="block text-xs font-medium text-ink-secondary"
+                >
+                  أو رابط صورة الغلاف الحالية:
+                </label>
+                <input
+                  id="new-cover-url"
+                  type="text"
+                  dir="ltr"
+                  value={coverImage}
+                  onChange={(e) => setCoverImage(e.target.value)}
+                  placeholder="https://... أو اختر من القوالب بالأسفل"
+                  className="mt-1.5 h-10 w-full rounded-xl border border-border-subtle bg-bg-canvas px-3 font-mono text-xs text-ink-primary"
+                />
+              </div>
+              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border-subtle bg-zinc-900">
+                <Image
+                  src={coverImage || COVER_OPTIONS[0].url}
+                  alt="معاينة غلاف الدورة"
+                  fill
+                  sizes="220px"
+                  className="object-cover"
+                />
+              </div>
+            </div>
+
             <p className="text-xs font-medium text-ink-secondary">
-              اختر غلافاً من القوالب البصرية الجاهزة:
+              أو اختر غلافاً من القوالب البصرية الجاهزة:
             </p>
             <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {COVER_OPTIONS.map((opt) => {
