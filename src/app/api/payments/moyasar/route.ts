@@ -127,6 +127,41 @@ export async function POST(request: Request) {
       );
     }
 
+    // تسجيل فاتورة محلية معلّقة مرتبطة بمعرّف ميسّر: تتحقق منها الـ Webhook
+    // لاحقاً (مطابقة المبلغ) وتُحدَّث إلى "مدفوعة"، كما تظهر في سجل فواتير الطالب.
+    const dbAdmin = getSupabaseServiceClient();
+    if (dbAdmin && data.id) {
+      const { data: creatorRow2 } = await dbAdmin
+        .from("profiles")
+        .select("business_name, full_name")
+        .eq("id", course.creator_id)
+        .maybeSingle();
+      await dbAdmin.from("invoices").insert({
+        invoice_number: `TSW-MYS-${Date.now().toString(36).toUpperCase()}`,
+        order_id: `moyasar:${data.id}`,
+        course_id: course.id,
+        course_title: course.title,
+        creator_id: course.creator_id,
+        student_id: session.user.id,
+        buyer_name: session.user.email || "طالب تصويرك",
+        seller_business_name:
+          (creatorRow2?.business_name as string | undefined) ||
+          (creatorRow2?.full_name as string | undefined) ||
+          "منصة تصويرك",
+        coupon_code: validCoupon?.code,
+        invoice_type: "one_time",
+        subtotal: pricing.basePrice,
+        discount_amount: pricing.discountAmount,
+        vat_rate: pricing.vatRate,
+        vat_amount: pricing.vatAmount,
+        total_amount: pricing.total,
+        currency: "SAR",
+        payment_provider: "moyasar",
+        payment_status: "pending",
+        issued_at: new Date().toISOString(),
+      });
+    }
+
     return NextResponse.json({ ok: true, invoiceId: data.id, checkoutUrl: data.url });
   } catch (err) {
     const message =

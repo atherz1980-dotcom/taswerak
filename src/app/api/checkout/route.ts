@@ -140,7 +140,8 @@ export async function POST(request: Request) {
         }
       }
 
-      if (!plan) {
+      // البيانات التجريبية فقط في وضع الديمو — في الإنتاج لا نبيع إلا من قاعدة البيانات
+      if (!plan && !supabaseConfigured) {
         plan = MOCK_MEMBERSHIP_PLANS.find((p) => p.id === planId);
       }
       if (!plan || !plan.is_enabled) {
@@ -175,7 +176,7 @@ export async function POST(request: Request) {
         creatorId: plan.creator_id,
         instructor,
         studentId: effectiveStudentId,
-        buyerName: studentName.trim() || "طالب تصويرك",
+        buyerName: effectiveStudentName.trim() || "طالب تصويرك",
         buyerTaxNumber: buyerTaxNumber?.trim() || undefined,
         buyerAddress: buyerAddress?.trim() || undefined,
         invoiceType: "subscription",
@@ -194,7 +195,7 @@ export async function POST(request: Request) {
           itemTitle: invoice.course_title,
           cancelPath: `/creator/${instructor?.username ?? ""}`,
           invoice,
-          buyerEmail: studentEmail,
+          buyerEmail: effectiveStudentEmail,
           subscriptionInterval: interval,
           planId: plan.id,
           secretKey: resolvedIntegrations.stripeSecretKey,
@@ -290,7 +291,8 @@ export async function POST(request: Request) {
       }
     }
 
-    if (!course) {
+    // البيانات التجريبية فقط في وضع الديمو — في الإنتاج لا نبيع إلا من قاعدة البيانات
+    if (!course && !supabaseConfigured) {
       course = MOCK_COURSES.find(
         (c) =>
           (courseId ? c.id === courseId : c.slug === courseSlug) &&
@@ -393,7 +395,7 @@ export async function POST(request: Request) {
         itemTitle: course.title,
         cancelPath: `/courses/${encodeURIComponent(course.slug)}`,
         invoice,
-        buyerEmail: studentEmail,
+        buyerEmail: effectiveStudentEmail,
         secretKey: resolvedIntegrations.stripeSecretKey,
       });
 
@@ -426,6 +428,37 @@ export async function POST(request: Request) {
             payment_status: "pending",
             issued_at: invoice.issued_at,
           });
+
+          // حجز استخدام الكوبون ذرياً حتى لا يتجاوز الحد الأقصى بالتوازي
+          if (validCoupon?.id) {
+            const claimQuery = supabaseAdmin
+              .from("coupons")
+              .update(
+                { used_count: (validCoupon.used_count ?? 0) + 1 },
+                { count: "exact" }
+              )
+              .eq("id", validCoupon.id);
+            const { count: claimed } =
+              validCoupon.max_uses && validCoupon.max_uses > 0
+                ? await claimQuery.lt("used_count", validCoupon.max_uses)
+                : await claimQuery;
+            if (!claimed) {
+              // الكوبون استُنفذ للتو — ألغِ جلسة الدفع بدلاً من البيع بخصم غير صالح
+              await fetch(
+                `https://api.stripe.com/v1/checkout/sessions/${session.id}?cancel`,
+                {
+                  method: "POST",
+                  headers: {
+                    Authorization: `Bearer ${resolvedIntegrations.stripeSecretKey}`,
+                  },
+                }
+              ).catch(() => undefined);
+              return NextResponse.json(
+                { ok: false, error: "تم استنفاد الحد الأقصى لاستخدام كود الخصم." },
+                { status: 400 }
+              );
+            }
+          }
         }
 
         return NextResponse.json({
@@ -495,10 +528,24 @@ export async function POST(request: Request) {
       );
 
       if (validCoupon?.id) {
-        await supabaseAdmin
+        // زيادة ذرّية مع حماية الحد الأقصى: تنجح فقط إذا لم يُستنفد الكوبون بعد
+        const claimQuery = supabaseAdmin
           .from("coupons")
-          .update({ used_count: (validCoupon.used_count ?? 0) + 1 })
+          .update(
+            { used_count: (validCoupon.used_count ?? 0) + 1 },
+            { count: "exact" }
+          )
           .eq("id", validCoupon.id);
+        const { count: claimed } =
+          validCoupon.max_uses && validCoupon.max_uses > 0
+            ? await claimQuery.lt("used_count", validCoupon.max_uses)
+            : await claimQuery;
+        if (!claimed) {
+          return NextResponse.json(
+            { ok: false, error: "تم استنفاد الحد الأقصى لاستخدام كود الخصم." },
+            { status: 400 }
+          );
+        }
       }
 
       // تتبع عمولة التسويق بالعمولة (Affiliate) إن وُجد كود إحالة

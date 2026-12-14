@@ -47,12 +47,18 @@ export async function POST(request: Request) {
     }
 
     if (
-      bucket === "lesson-videos" &&
+      (bucket === "lesson-videos" || bucket === "digital-products") &&
       session.role !== "creator" &&
       session.role !== "admin"
     ) {
       return NextResponse.json(
-        { ok: false, error: "رفع الفيديوهات متاح للمدرب والأدمن فقط." },
+        {
+          ok: false,
+          error:
+            bucket === "lesson-videos"
+              ? "رفع الفيديوهات متاح للمدرب والأدمن فقط."
+              : "رفع ملفات المنتجات الرقمية متاح للمدرب والأدمن فقط.",
+        },
         { status: 403 }
       );
     }
