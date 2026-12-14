@@ -15,6 +15,7 @@ interface StripeEventPayload {
       payment_intent?: string;
       amount_total?: number;
       status?: string;
+      payment_status?: string;
       cancel_at_period_end?: boolean;
       current_period_end?: number;
       metadata?: {
@@ -29,6 +30,27 @@ interface StripeEventPayload {
       };
     };
   };
+}
+
+/**
+ * مطابقة مبلغ الحدث مع الفاتورة المحلية قبل التنفيذ:
+ * تمنع تحقيق فاتورة بمبلغ مختلف (بوابات اختبار، أحداث قديمة، تلاعب) من منح وصول.
+ */
+async function amountMatchesInvoice(
+  db: NonNullable<ReturnType<typeof getSupabaseServiceClient>>,
+  invoiceNumber: string,
+  amountTotal: number | undefined
+): Promise<boolean> {
+  if (typeof amountTotal !== "number") return false;
+  const { data: invoice } = await db
+    .from("invoices")
+    .select("id, total_amount")
+    .eq("invoice_number", invoiceNumber)
+    .maybeSingle();
+  if (!invoice) return true; // لا فاتورة محلية (وضع تجريبي) — لا منع
+  const expected = Number(invoice.total_amount ?? 0);
+  if (!Number.isFinite(expected) || expected <= 0) return true;
+  return Math.abs(expected - amountTotal / 100) <= 0.01;
 }
 
 export async function POST(request: Request) {
@@ -87,6 +109,36 @@ export async function POST(request: Request) {
           eventType === "payment_intent.succeeded") &&
         metadata
       ) {
+        // جلسات الدفع غير المتزامنة قد تُطلق الحدث قبل اكتمال السداد فعلياً:
+        // لا نُنفّذ إلا إذا كانت حالة الدفع المسترجعة من الحدث "paid".
+        if (
+          eventType === "checkout.session.completed" &&
+          obj?.payment_status &&
+          obj.payment_status !== "paid"
+        ) {
+          return NextResponse.json({
+            received: true,
+            eventType,
+            ignored: "payment_not_completed",
+          });
+        }
+
+        // مطابقة المبلغ مع الفاتورة المحلية قبل أي تحقيق
+        if (
+          metadata.invoice_number &&
+          !(await amountMatchesInvoice(
+            supabaseAdmin,
+            metadata.invoice_number,
+            obj?.amount_total
+          ))
+        ) {
+          return NextResponse.json({
+            received: true,
+            eventType,
+            ignored: "amount_mismatch",
+          });
+        }
+
         if (metadata.invoice_number) {
           await supabaseAdmin
             .from("invoices")

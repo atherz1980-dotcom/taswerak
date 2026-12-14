@@ -243,6 +243,34 @@ export async function PATCH(request: Request) {
       }
     }
 
+    // حجز كود الهدية ذرياً قبل منح الوصول: ينجح مرة واحدة فقط حتى مع طلبات متزامنة
+    const { data: claimedGift, error: claimError } = await db
+      .from("course_gifts")
+      .update(
+        {
+          status: "redeemed",
+          redeemed_by: session.user.id,
+          redeemed_at: new Date().toISOString(),
+        },
+        { count: "exact" }
+      )
+      .eq("id", gift.id)
+      .eq("status", "pending")
+      .select("id");
+
+    if (claimError) {
+      return NextResponse.json(
+        { ok: false, error: `تعذر حجز الهدية: ${claimError.message}` },
+        { status: 500 }
+      );
+    }
+    if (!claimedGift || claimedGift.length === 0) {
+      return NextResponse.json(
+        { ok: false, error: "تم استخدام كود الهدية مسبقاً." },
+        { status: 400 }
+      );
+    }
+
     const { error: enrollError } = await db.from("enrollments").upsert(
       {
         student_id: session.user.id,
@@ -256,20 +284,16 @@ export async function PATCH(request: Request) {
     );
 
     if (enrollError) {
+      // التراجع عن الحجز حتى يمكن إعادة المحاولة
+      await db
+        .from("course_gifts")
+        .update({ status: "pending", redeemed_by: null, redeemed_at: null })
+        .eq("id", gift.id);
       return NextResponse.json(
         { ok: false, error: `تعذر تسجيل الدورة: ${enrollError.message}` },
         { status: 500 }
       );
     }
-
-    await db
-      .from("course_gifts")
-      .update({
-        status: "redeemed",
-        redeemed_by: session.user.id,
-        redeemed_at: new Date().toISOString(),
-      })
-      .eq("id", gift.id);
 
     await db.from("notifications").insert({
       user_id: session.user.id,

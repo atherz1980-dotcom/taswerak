@@ -13,8 +13,14 @@ import { getAppUrl } from "@/lib/supabase/config";
 export { verifyStripeWebhookSignature };
 
 export function generateInvoiceNumber(): string {
-  const randomDigits = Math.floor(10000 + Math.random() * 89999);
-  return `TSW-2026-${randomDigits}`;
+  // عشوائية كافية لتجنّب تصادم قيد unique(invoice_number):
+  // 5 أرقام فقط (90 ألف احتمال) كانت تُسبب تصادماً بعد بضع مئات فاتورة.
+  const randomSuffix = Math.random()
+    .toString(36)
+    .slice(2, 6)
+    .toUpperCase();
+  const timePart = Date.now().toString(36).toUpperCase().slice(-6);
+  return `TSW-2026-${timePart}-${randomSuffix}`;
 }
 
 export function buildOrderPricing(params: {
