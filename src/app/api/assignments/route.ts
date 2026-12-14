@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hasActiveCourseAccess } from "@/lib/course-access";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   getServerAuthSession,
@@ -26,6 +27,20 @@ export async function GET(request: Request) {
     }
 
     const db = getSupabaseServiceClient() ?? session.supabase;
+    if (session.role === "creator") {
+      const { data: owned } = await db
+        .from("courses")
+        .select("id")
+        .eq("id", courseId)
+        .eq("creator_id", session.user.id)
+        .maybeSingle();
+      if (!owned) {
+        return NextResponse.json({ ok: false }, { status: 403 });
+      }
+    } else if (session.role !== "admin" && session.role !== "student") {
+      return NextResponse.json({ ok: false }, { status: 403 });
+    }
+
     let query = db
       .from("lesson_submissions")
       .select("*")
@@ -125,6 +140,19 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { ok: false, error: "أدخل رابط التطبيق أو الصورة المرفوعة." },
         { status: 400 }
+      );
+    }
+
+    const allowed = await hasActiveCourseAccess(
+      db,
+      session.user.id,
+      body.courseId,
+      session.role
+    );
+    if (!allowed) {
+      return NextResponse.json(
+        { ok: false, error: "تسليم الواجب متاح للمشتركين في هذه الدورة فقط." },
+        { status: 403 }
       );
     }
 

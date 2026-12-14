@@ -3,39 +3,9 @@ import { getSupabaseConfig, isSupabaseConfigured } from "./config";
 
 let browserClient: SupabaseClient | null = null;
 
-export const AUTH_ACCESS_COOKIE = "taswerak_access_token";
-export const AUTH_REFRESH_COOKIE = "taswerak_refresh_token";
-
-function setCookie(name: string, value: string, maxAgeSeconds: number) {
-  if (typeof document === "undefined") return;
-  const secure =
-    typeof window !== "undefined" && window.location.protocol === "https:"
-      ? "; Secure"
-      : "";
-  document.cookie = `${name}=${encodeURIComponent(
-    value
-  )}; Path=/; Max-Age=${maxAgeSeconds}; SameSite=Lax${secure}`;
-}
-
-export function syncSessionCookies(
-  session: { access_token?: string; refresh_token?: string } | null
-) {
-  if (typeof document === "undefined") return;
-  if (!session?.access_token) {
-    setCookie(AUTH_ACCESS_COOKIE, "", 0);
-    setCookie(AUTH_REFRESH_COOKIE, "", 0);
-    return;
-  }
-  setCookie(AUTH_ACCESS_COOKIE, session.access_token, 60 * 60 * 24 * 7);
-  if (session.refresh_token) {
-    setCookie(AUTH_REFRESH_COOKIE, session.refresh_token, 60 * 60 * 24 * 30);
-  }
-}
-
 export async function syncSessionCookiesServer(
   session: { access_token?: string; refresh_token?: string } | null
 ) {
-  syncSessionCookies(session);
   if (typeof window === "undefined") return;
   try {
     if (!session?.access_token) {

@@ -10,6 +10,9 @@ export async function DashboardAuthGuard({
   children: React.ReactNode;
 }) {
   if (!isSupabaseConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      redirect("/login");
+    }
     return <>{children}</>;
   }
 

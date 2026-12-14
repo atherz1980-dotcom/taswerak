@@ -24,6 +24,7 @@ import {
   fetchStoreStateFromSupabase,
   syncProfileUpdate,
   syncStudentProgress,
+  syncSubscriptionAutoRenew,
 } from "@/lib/supabase/store-sync";
 import {
   type CreatorStoreState,
@@ -472,10 +473,11 @@ export function StudentDashboardProvider({
           return {
             ...sub,
             auto_renew: nextAutoRenew,
-            status: nextAutoRenew ? "active" : "canceled",
           };
         }),
       }));
+
+      void syncSubscriptionAutoRenew(subscriptionId, nextAutoRenew);
 
       showToast(
         nextAutoRenew

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Coupon, Course, Instructor } from "@/types";
+import { isCouponCurrentlyValid } from "@/lib/coupons";
+import { allowRequest, clientRateKey } from "@/lib/rate-limit";
 import { buildOrderPricing } from "@/lib/stripe";
 import { getResolvedIntegrations } from "@/lib/integrations";
 import { getAppUrl } from "@/lib/supabase/config";
@@ -10,6 +12,10 @@ import {
 
 export async function POST(request: Request) {
   try {
+    if (!allowRequest(clientRateKey(request, "moyasar"), 10, 60_000)) {
+      return NextResponse.json({ ok: false }, { status: 429 });
+    }
+
     const integrations = await getResolvedIntegrations();
     const secretKey = integrations.moyasarSecretKey;
     if (!secretKey) {
@@ -73,7 +79,7 @@ export async function POST(request: Request) {
         .eq("code", couponCode.trim().toUpperCase())
         .eq("is_active", true)
         .maybeSingle();
-      if (cpn) validCoupon = cpn as unknown as Coupon;
+      if (cpn && isCouponCurrentlyValid(cpn)) validCoupon = cpn as unknown as Coupon;
     }
 
     const pricing = buildOrderPricing({

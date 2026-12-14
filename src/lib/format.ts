@@ -116,7 +116,7 @@ export function formatPrice(amount: number): string {
  */
 export function formatCurrency(amount: number): string {
   const formatted = new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
   return `${formatted} ر.س`;

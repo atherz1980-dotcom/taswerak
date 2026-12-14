@@ -24,8 +24,8 @@ async function CertificateVerificationContent({
 
   if (supabase) {
     const { data } = await supabase
-      .from("certificates")
-      .select("*")
+      .from("certificate_verifications")
+      .select("certificate_code, student_name, course_title, creator_name, issued_at")
       .eq("certificate_code", code)
       .maybeSingle();
     if (data) cert = data;

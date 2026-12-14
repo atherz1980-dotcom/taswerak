@@ -56,7 +56,10 @@ export async function POST(request: Request) {
       pointsDelta?: number;
       badge?: string;
     };
-    const delta = Math.max(0, Math.min(500, Number(body.pointsDelta ?? 10)));
+    const delta = 10;
+    const allowedBadges = new Set(["first_lesson", "streak_3", "course_complete"]);
+    const requestedBadge =
+      body.badge && allowedBadges.has(body.badge) ? body.badge : undefined;
 
     if (!isSupabaseConfigured()) {
       return NextResponse.json({
@@ -102,7 +105,7 @@ export async function POST(request: Request) {
     const nextBadges = Array.from(
       new Set([
         ...(current?.badges ?? []),
-        ...(body.badge ? [body.badge] : []),
+        ...(requestedBadge ? [requestedBadge] : []),
         ...(nextStreak >= 3 ? ["streak_3"] : []),
       ])
     );

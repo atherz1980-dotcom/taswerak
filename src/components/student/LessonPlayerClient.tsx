@@ -11,6 +11,7 @@ import { LessonAssignmentAndQuiz } from "@/components/student/LessonAssignmentAn
 import { LessonCommentsSection } from "@/components/student/LessonCommentsSection";
 import { TimestampNotesPanel } from "@/components/student/TimestampNotesPanel";
 import { awardGamificationPoints } from "@/components/student/GamificationWidget";
+import { parseStorageObjectRef } from "@/lib/storage-ref";
 import {
   formatArabicDate,
   getEnrollmentStatusMeta,
@@ -312,6 +313,40 @@ function ActiveLessonWorkspace({
   const activeLessonIdx = activeLesson
     ? flatLessons.findIndex((l) => l.id === activeLesson.id)
     : -1;
+  const [signedPlayback, setSignedPlayback] = useState<{
+    source: string;
+    url: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const raw = activeLesson?.video_url;
+    const storageRef = parseStorageObjectRef(raw);
+    if (!raw || !storageRef || storageRef.bucket === "course-covers") return;
+
+    let cancelled = false;
+    fetch("/api/storage/sign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(storageRef),
+    })
+      .then((response) => response.json())
+      .then((payload: { url?: string }) => {
+        if (!cancelled && payload.url) {
+          setSignedPlayback({ source: raw, url: payload.url });
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeLesson?.id, activeLesson?.video_url]);
+
+  const playbackUrl =
+    activeLesson?.video_url &&
+    signedPlayback?.source === activeLesson.video_url
+      ? signedPlayback.url
+      : activeLesson?.video_url;
 
   const isWorkshopOrSession =
     course.product_type === "live_workshop" ||
@@ -540,12 +575,12 @@ function ActiveLessonWorkspace({
                   shieldActive ? "blur-xl opacity-20" : ""
                 }`}
               >
-                {activeLesson.video_url ? (
-                  activeLesson.video_url.includes("youtube.com") ||
-                  activeLesson.video_url.includes("youtu.be") ||
-                  activeLesson.video_url.includes("vimeo.com") ? (
+                {playbackUrl ? (
+                  playbackUrl.includes("youtube.com") ||
+                  playbackUrl.includes("youtu.be") ||
+                  playbackUrl.includes("vimeo.com") ? (
                     <iframe
-                      src={toEmbedVideoUrl(activeLesson.video_url)}
+                      src={toEmbedVideoUrl(playbackUrl)}
                       title={activeLesson.title}
                       className="h-full w-full border-0"
                       allow="autoplay; fullscreen; picture-in-picture"
@@ -555,7 +590,7 @@ function ActiveLessonWorkspace({
                     <video
                       ref={videoElRef}
                       key={activeLesson.id}
-                      src={activeLesson.video_url}
+                      src={playbackUrl}
                       controls
                       controlsList="nodownload noplaybackrate"
                       disablePictureInPicture

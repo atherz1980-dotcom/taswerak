@@ -179,9 +179,8 @@ export async function fetchInstructors(): Promise<Instructor[]> {
   if (!supabase) return MOCK_INSTRUCTORS;
 
   const { data, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("role", "creator");
+    .from("creator_public_profiles")
+    .select("*");
 
   if (error || !data) {
     return [];
@@ -215,10 +214,9 @@ export async function fetchInstructorByUsername(
   if (!supabase) return getMockInstructorByUsername(username);
 
   const { data, error } = await supabase
-    .from("profiles")
+    .from("creator_public_profiles")
     .select("*")
     .eq("username", username)
-    .eq("role", "creator")
     .maybeSingle();
 
   if (error || !data) {
@@ -234,7 +232,7 @@ export async function fetchInstructorById(
   if (!supabase) return getMockInstructorById(id);
 
   const { data, error } = await supabase
-    .from("profiles")
+    .from("creator_public_profiles")
     .select("*")
     .eq("id", id)
     .maybeSingle();

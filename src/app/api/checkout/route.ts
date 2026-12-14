@@ -15,6 +15,8 @@ import {
   MOCK_INSTRUCTORS,
   MOCK_MEMBERSHIP_PLANS,
 } from "@/data/mockData";
+import { isCouponCurrentlyValid } from "@/lib/coupons";
+import { allowRequest, clientRateKey } from "@/lib/rate-limit";
 import {
   buildInvoiceRecord,
   buildOrderPricing,
@@ -46,6 +48,13 @@ interface CheckoutRequestBody {
 
 export async function POST(request: Request) {
   try {
+    if (!allowRequest(clientRateKey(request, "checkout"), 15, 60_000)) {
+      return NextResponse.json(
+        { ok: false, error: "محاولات كثيرة. انتظر دقيقة ثم أعد المحاولة." },
+        { status: 429 }
+      );
+    }
+
     const body = (await request.json()) as CheckoutRequestBody;
     const {
       mode = "payment",
@@ -165,7 +174,7 @@ export async function POST(request: Request) {
         })`,
         creatorId: plan.creator_id,
         instructor,
-        studentId,
+        studentId: effectiveStudentId,
         buyerName: studentName.trim() || "طالب تصويرك",
         buyerTaxNumber: buyerTaxNumber?.trim() || undefined,
         buyerAddress: buyerAddress?.trim() || undefined,
@@ -313,7 +322,7 @@ export async function POST(request: Request) {
           .eq("code", normalizedCode)
           .eq("is_active", true)
           .maybeSingle();
-        if (cpnRow) {
+        if (cpnRow && isCouponCurrentlyValid(cpnRow)) {
           validCoupon = cpnRow as unknown as Coupon;
         }
       }
@@ -324,7 +333,8 @@ export async function POST(request: Request) {
             (c) =>
               c.creator_id === course!.creator_id &&
               c.code.toUpperCase() === normalizedCode &&
-              c.is_active
+              c.is_active &&
+              isCouponCurrentlyValid(c)
           ) ?? null;
       }
 

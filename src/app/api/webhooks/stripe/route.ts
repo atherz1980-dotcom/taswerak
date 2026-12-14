@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { claimPaymentEvent } from "@/lib/fulfill-order";
 import { verifyStripeWebhookSignature } from "@/lib/stripe";
 import { getResolvedIntegrations } from "@/lib/integrations";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
@@ -67,6 +68,17 @@ export async function POST(request: Request) {
     const metadata = obj?.metadata;
     const supabaseAdmin = getSupabaseServiceClient();
     let persistedToSupabase = false;
+
+    if (supabaseAdmin && event.id) {
+      const isFirstDelivery = await claimPaymentEvent(
+        supabaseAdmin,
+        "stripe",
+        event.id
+      );
+      if (!isFirstDelivery) {
+        return NextResponse.json({ received: true, duplicate: true });
+      }
+    }
 
     if (supabaseAdmin) {
       // 1. إتمام جلسة الدفع (لمرة واحدة أو اشتراك)

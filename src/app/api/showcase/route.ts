@@ -21,6 +21,16 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: true, items: [] });
     }
 
+    const { data: course } = await db
+      .from("courses")
+      .select("id")
+      .eq("id", courseId)
+      .eq("status", "published")
+      .maybeSingle();
+    if (!course) {
+      return NextResponse.json({ ok: true, items: [] });
+    }
+
     const { data } = await db
       .from("lesson_submissions")
       .select("id, student_name, submission_url, notes, created_at")

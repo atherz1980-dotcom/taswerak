@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Coupon, Course, Instructor } from "@/types";
+import { isCouponCurrentlyValid } from "@/lib/coupons";
+import { allowRequest, clientRateKey } from "@/lib/rate-limit";
 import { buildOrderPricing } from "@/lib/stripe";
 import { getResolvedIntegrations } from "@/lib/integrations";
 import { getAppUrl } from "@/lib/supabase/config";
@@ -10,6 +12,10 @@ import {
 
 export async function POST(request: Request) {
   try {
+    if (!allowRequest(clientRateKey(request, "tabby"), 10, 60_000)) {
+      return NextResponse.json({ ok: false }, { status: 429 });
+    }
+
     const integrations = await getResolvedIntegrations();
     const secretKey = integrations.tabbySecretKey;
     const merchantCode = integrations.tabbyMerchantCode || "taswerak";
@@ -77,7 +83,9 @@ export async function POST(request: Request) {
         .eq("code", couponCode.trim().toUpperCase())
         .eq("is_active", true)
         .maybeSingle();
-      if (cpn) validCoupon = cpn as unknown as Coupon;
+      if (cpn && isCouponCurrentlyValid(cpn)) {
+        validCoupon = cpn as unknown as Coupon;
+      }
     }
 
     const pricing = buildOrderPricing({
@@ -105,6 +113,11 @@ export async function POST(request: Request) {
           amount: pricing.total.toFixed(2),
           currency: "SAR",
           description: course.title,
+          meta: {
+            student_id: session.user.id,
+            course_id: course.id,
+            creator_id: course.creator_id,
+          },
           buyer: {
             phone: buyerPhone || "+966500000000",
             email: session.user.email || "student@taswerak.com",

@@ -219,28 +219,41 @@ export async function fetchStoreStateFromSupabase(): Promise<Partial<CreatorStor
     { data: plansRows },
     { data: subsRows },
   ] = await Promise.all([
-    supabase.from("profiles").select("*").in("role", ["creator", "admin"]),
+    isAdmin
+      ? supabase.from("profiles").select("*").in("role", ["creator", "admin"])
+      : supabase.from("creator_public_profiles").select("*"),
     isAdmin
       ? supabase
           .from("courses")
           .select("*, modules(*, lessons(*))")
           .order("created_at", { ascending: false })
+          .limit(100)
       : role === "creator"
         ? supabase
             .from("courses")
             .select("*, modules(*, lessons(*))")
             .eq("creator_id", user.id)
             .order("created_at", { ascending: false })
+            .limit(100)
         : supabase
             .from("courses")
             .select("*, modules(*, lessons(*))")
             .eq("status", "published")
-            .order("created_at", { ascending: false }),
+            .order("created_at", { ascending: false })
+            .limit(100),
     isAdmin
-      ? supabase.from("enrollments").select("*")
+      ? supabase.from("enrollments").select("*").limit(500)
       : role === "creator"
-        ? supabase.from("enrollments").select("*").eq("creator_id", user.id)
-        : supabase.from("enrollments").select("*").eq("student_id", user.id),
+        ? supabase
+            .from("enrollments")
+            .select("*")
+            .eq("creator_id", user.id)
+            .limit(500)
+        : supabase
+            .from("enrollments")
+            .select("*")
+            .eq("student_id", user.id)
+            .limit(500),
     isAdmin
       ? supabase.from("coupons").select("*")
       : role === "creator"
@@ -251,17 +264,20 @@ export async function fetchStoreStateFromSupabase(): Promise<Partial<CreatorStor
           .from("invoices")
           .select("*")
           .order("issued_at", { ascending: false })
+          .limit(200)
       : role === "creator"
         ? supabase
             .from("invoices")
             .select("*")
             .eq("creator_id", user.id)
             .order("issued_at", { ascending: false })
+            .limit(200)
         : supabase
             .from("invoices")
             .select("*")
             .eq("student_id", user.id)
-            .order("issued_at", { ascending: false }),
+            .order("issued_at", { ascending: false })
+            .limit(200),
     isAdmin
       ? supabase.from("membership_plans").select("*")
       : role === "creator"
@@ -283,8 +299,11 @@ export async function fetchStoreStateFromSupabase(): Promise<Partial<CreatorStor
   const instructors = (creatorProfiles ?? []).map((r) =>
     mapDbInstructor(r as Record<string, unknown>)
   );
-  if ((role === "creator" || isAdmin) && myProfile && !instructors.some((i) => i.id === user.id)) {
-    instructors.unshift(mapDbInstructor(myProfile as Record<string, unknown>));
+  if (myProfile && (role === "creator" || isAdmin)) {
+    const fullProfile = mapDbInstructor(myProfile as Record<string, unknown>);
+    const existingIndex = instructors.findIndex((i) => i.id === user.id);
+    if (existingIndex >= 0) instructors[existingIndex] = fullProfile;
+    else instructors.unshift(fullProfile);
   }
 
   const students: Student[] =
@@ -526,6 +545,18 @@ export async function syncMembershipPlanUpsert(
     include_all_courses: plan.include_all_courses,
     included_course_ids: plan.included_course_ids,
   });
+}
+
+export async function syncSubscriptionAutoRenew(
+  subscriptionId: string,
+  autoRenew: boolean
+): Promise<void> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return;
+  await supabase
+    .from("student_subscriptions")
+    .update({ auto_renew: autoRenew })
+    .eq("id", subscriptionId);
 }
 
 export async function syncSubscriptionStatus(

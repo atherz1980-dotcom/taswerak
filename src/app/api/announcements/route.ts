@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hasActiveCourseAccess } from "@/lib/course-access";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   getServerAuthSession,
@@ -16,9 +17,20 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: true, mode: "demo", announcements: [] });
     }
 
-    const db = getSupabaseServiceClient();
-    if (!db) {
-      return NextResponse.json({ ok: true, announcements: [] });
+    const session = await getServerAuthSession();
+    if (!session) {
+      return NextResponse.json({ ok: false }, { status: 401 });
+    }
+
+    const db = getSupabaseServiceClient() ?? session.supabase;
+    const allowed = await hasActiveCourseAccess(
+      db,
+      session.user.id,
+      courseId,
+      session.role
+    );
+    if (!allowed) {
+      return NextResponse.json({ ok: false }, { status: 403 });
     }
 
     const { data } = await db

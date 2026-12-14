@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { allowRequest, clientRateKey } from "@/lib/rate-limit";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   getServerAuthSession,
@@ -16,6 +17,10 @@ function generateGiftCode() {
 
 export async function POST(request: Request) {
   try {
+    if (!allowRequest(clientRateKey(request, "gifts"), 8, 60_000)) {
+      return NextResponse.json({ ok: false }, { status: 429 });
+    }
+
     const body = (await request.json()) as {
       courseId?: string;
       buyerName?: string;

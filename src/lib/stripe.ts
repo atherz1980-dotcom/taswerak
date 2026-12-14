@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import type {
   Coupon,
   Course,
@@ -8,7 +7,10 @@ import type {
   SubscriptionInterval,
 } from "@/types";
 import { calculatePricingBreakdown } from "@/lib/format";
+import { verifyStripeWebhookSignature } from "@/lib/stripe-signature";
 import { getAppUrl } from "@/lib/supabase/config";
+
+export { verifyStripeWebhookSignature };
 
 export function generateInvoiceNumber(): string {
   const randomDigits = Math.floor(10000 + Math.random() * 89999);
@@ -223,37 +225,3 @@ export async function createStripeCheckoutSession(params: {
   return { id: json.id, url: json.url };
 }
 
-/**
- * التحقق من توقيع Stripe Webhook (t=...,v1=...) باستخدام HMAC-SHA256
- */
-export function verifyStripeWebhookSignature(params: {
-  payload: string;
-  signatureHeader: string | null;
-  webhookSecret: string;
-}): boolean {
-  const { payload, signatureHeader, webhookSecret } = params;
-  if (!signatureHeader || !webhookSecret) return false;
-
-  const parts = Object.fromEntries(
-    signatureHeader.split(",").map((kv) => {
-      const [k, v] = kv.split("=");
-      return [k?.trim(), v?.trim()];
-    })
-  );
-
-  const timestamp = parts.t;
-  const v1Signature = parts.v1;
-  if (!timestamp || !v1Signature) return false;
-
-  const signedPayload = `${timestamp}.${payload}`;
-  const expected = crypto
-    .createHmac("sha256", webhookSecret)
-    .update(signedPayload, "utf8")
-    .digest("hex");
-
-  const expectedBuf = Buffer.from(expected, "hex");
-  const receivedBuf = Buffer.from(v1Signature, "hex");
-  if (expectedBuf.length !== receivedBuf.length) return false;
-
-  return crypto.timingSafeEqual(expectedBuf, receivedBuf);
-}

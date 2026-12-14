@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hasActiveCourseAccess } from "@/lib/course-access";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   getServerAuthSession,
@@ -21,9 +22,27 @@ export async function GET(request: Request) {
     }
 
     const session = await getServerAuthSession();
-    const db = getSupabaseServiceClient() ?? session?.supabase;
-    if (!db) {
+    if (!session) {
+      return NextResponse.json({ ok: false }, { status: 401 });
+    }
+    const db = getSupabaseServiceClient() ?? session.supabase;
+
+    const { data: lesson } = await db
+      .from("lessons")
+      .select("course_id")
+      .eq("id", lessonId)
+      .maybeSingle();
+    if (!lesson?.course_id) {
       return NextResponse.json({ ok: true, comments: [] });
+    }
+    const allowed = await hasActiveCourseAccess(
+      db,
+      session.user.id,
+      lesson.course_id,
+      session.role
+    );
+    if (!allowed) {
+      return NextResponse.json({ ok: false }, { status: 403 });
     }
 
     const { data, error } = await db
@@ -69,6 +88,19 @@ export async function POST(request: Request) {
     }
 
     const db = getSupabaseServiceClient() ?? session.supabase;
+    const allowed = await hasActiveCourseAccess(
+      db,
+      session.user.id,
+      courseId,
+      session.role
+    );
+    if (!allowed) {
+      return NextResponse.json(
+        { ok: false, error: "التعليق متاح للمشتركين في هذه الدورة فقط." },
+        { status: 403 }
+      );
+    }
+
     const { data, error } = await db
       .from("lesson_comments")
       .insert({

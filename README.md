@@ -54,9 +54,19 @@ npm run build
    ```bash
    cp .env.example .env.local
    ```
-2. أنشئ مشروعاً في **Supabase** ونفّذ ملفي الهجرة بالترتيب داخل **SQL Editor**:
-   - [`supabase/migrations/001_init_taswerak.sql`](supabase/migrations/001_init_taswerak.sql) (الجداول الأساسية، سياسات الأمان RLS، وحاويات Storage).
-   - [`supabase/migrations/002_subscriptions.sql`](supabase/migrations/002_subscriptions.sql) (جداول `membership_plans` و`student_subscriptions` وسياسات الوصول للمشتركين).
+2. أنشئ مشروعاً في **Supabase** ونفّذ **جميع ملفات الهجرة الـ 12** بالترتيب الرقمي داخل **SQL Editor** (مجلد [`supabase/migrations/`](supabase/migrations/)):
+   - `001` — النواة: `profiles`، `courses`، `modules`، `lessons`، `enrollments`، `coupons`، `invoices`، RLS، Storage.
+   - `002` — الاشتراكات: `membership_plans`، `student_subscriptions`.
+   - `003` — تصليحات أمنية (دوال Postgres و`search_path`).
+   - `004` — دور `admin` والسياسات المرتبطة.
+   - `005` — `platform_settings`، `creator_payouts`.
+   - `006` — التقييمات والشهادات.
+   - `007` — نظام الأفيليت.
+   - `008` — الحزم، الواجبات، والاختبارات.
+   - `009` — تعليقات الدروس، قائمة الرغبات، الإطلاق التدريجي (drip)، ومتابعة المشاهدة.
+   - `010` — الإشعارات، الهدايا، gamification، المتعاونون، ومسارات التعلم.
+   - `011` — `admin_integrations` (مفاتيح الدفع والتتبع من لوحة الأدمن).
+   - `012` — قفل أعمدة الدور والاشتراك والعضوية، إخفاء بيانات المدرب الحساسة وإجابات الاختبار، ومنع تكرار أحداث الدفع.
 3. أضف مفاتيح Supabase في `.env.local`:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`

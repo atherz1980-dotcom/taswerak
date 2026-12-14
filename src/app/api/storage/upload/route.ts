@@ -110,7 +110,7 @@ export async function POST(request: Request) {
 
     const { data: signedData, error: signErr } = await adminClient.storage
       .from(bucket)
-      .createSignedUrl(safePath, 60 * 60 * 24 * 365);
+      .createSignedUrl(safePath, 60 * 60 * 2);
 
     if (signErr) throw signErr;
     return NextResponse.json({
